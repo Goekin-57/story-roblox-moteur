@@ -1,0 +1,73 @@
+# Moteur « Story Roblox » : vidéos TikTok d'histoires en 3D style blocs
+
+Le moteur fait le rendu 3D (three.js dans un Chromium sans écran), un MP4 par plan, puis le montage avec ffmpeg. Il comprend un contrôle qualité automatique des incohérences visuelles. Le skill `video-histoire-3d-tiktok` décrit le déroulé complet et les règles client. Ce fichier explique comment remettre le moteur en route.
+
+## 1. Installation (session vide)
+```bash
+# Le code complet du moteur est sur GitHub (dépôt privé de Clément) :
+git clone https://github.com/Goekin-57/story-roblox-moteur ~/moteur   # via add_repo si besoin
+mkdir -p ~/histoire/web
+cd ~/histoire/web && npm init -y >/dev/null && npm i three@0.187.0
+pip install --break-system-packages playwright faster-whisper soundfile scipy numpy pillow
+python3 -m playwright install chromium   # si Chromium manque
+```
+Copier `moteur/web/*.js` et `moteur/web/index.html` dans `~/histoire/web/`, puis ajouter les fichiers propres à l'histoire : `shots.js` (obligatoire, exporte `SHOTS`), ses personnages et ses décors.
+
+## 2. Structure d'une histoire
+```
+histoire/
+  web/          modules du moteur + fichiers de l'histoire (shots.js, persos.js…)
+  shots.json    [{id, seq, start, frames, dur}] calculé depuis words.json
+  words.json    mots de la narration avec leurs temps (Whisper aligné sur le texte)
+  voice.wav     narration avec les pauses ajoutées
+  keywords.txt  mots-clés à afficher en blanc dans les sous-titres
+  grade.json    {"id_plan": "filtre ffmpeg"} (optionnel : souvenirs, ambiance froide…)
+```
+
+## 3. Modules
+- `web/base.js` : personnages en blocs `makeChar({..., name, hero})`, visages en texture de canevas, maisons, arbres, lampadaires.
+  - Le clignement est maintenant optionnel (`pose({blink:true})`).
+  - Les yeux fermés sont lisibles (paupière épaisse + cils).
+- `web/env.js` : ambiances (`applyPreset`), ciel, terrain, forêt, neige, fumées (`makePuffs`), halos (`glowSprite`).
+- `web/train.js` : primitives (`bx`, `cyl`, `woodMat`) et trains.
+- `web/props.js` : horloges, gares, intérieurs, accessoires.
+- `web/helpers.js` :
+  - `hero(S, nom, perso, opts)` : déclare un sujet pour le contrôle qualité. Fait automatiquement pour tout personnage qui porte `root.userData.char`.
+  - `faceToward(obj, cible)` : oriente un objet vers un point, sans calcul d'angle à la main.
+  - `placeOn(scene, obj, x, z)` : pose un objet sur la surface en dessous (sol, lit, table).
+  - `heroLight(S, cible)` : petite lumière qui suit un héros pour garder ses vraies couleurs.
+  - `frameAll(cam, points, dir)` : cadre la caméra pour faire entrer plusieurs sujets dans le format 9:16.
+- `web/qc.js` : contrôle qualité. Pour chaque sujet, il vérifie :
+  - qu'il est dans le cadre et assez grand ;
+  - que son visage est tourné vers la caméra ;
+  - que son visage n'est pas caché par un objet ;
+  - que son visage n'est pas recouvert par un objet (couette, sac…) ;
+  - que la caméra n'est pas à l'intérieur d'un objet ;
+  - s'il a les yeux fermés (signalé en info).
+
+  Options par plan, dans la fonction du plan :
+  - `S.qc = { focus: ['Nino'] }` : seuls ces sujets sont obligatoires dans ce plan ;
+  - `S.qc = { allow: { Nino: ['back', 'faceOut', 'hidden'] } }` : déclare un cadrage voulu (de dos, visage hors cadre, caché).
+- Donner un nom lisible aux objets du décor (`obj.userData.label = 'couette'`) pour que le rapport soit clair.
+
+## 4. Commandes (lancées depuis le dossier de l'histoire)
+```bash
+RW=360 RH=640 python3 ~/moteur/tools/render.py qc          # rapport qc_report.txt + stills/ (3 images par plan)
+python3 ~/moteur/tools/grid.py grille.jpg p1 p2 p3 …       # planche des stills à relire
+timeout 580 bash ~/moteur/tools/resume.sh                  # rendu 1080x1920, à relancer jusqu'à ALLDONE
+python3 ~/moteur/tools/subs.py                             # subs.ass depuis words.json
+bash ~/moteur/tools/assemble.sh nom_video                  # montage + vérifications (format, noir, volume, planche)
+```
+- Une commande lancée en arrière-plan s'arrête à la fin du tour. Toujours rendre au premier plan, par tranches de moins de 10 minutes.
+- Corriger toutes les ERREUR et ALERTE du rapport (ou les déclarer voulues avec `S.qc`) avant le rendu complet.
+
+## 5. Exemple complet : `exemples/peluche/`
+« La peluche qui vieillissait » (145 s, 63 plans) :
+- `nino.js` : peluche avec 5 états d'usure ;
+- `pel.js` : personnages, chambre, rue, souvenirs, ruelle, atelier, fumée de cauchemar ;
+- `shots.js` : 63 plans ;
+- `shotlist_peluche.py` : plans ancrés sur les mots de la narration ;
+- `audio_peluche.py` : musique et bruitages synthétisés, thème original, ducking, mixage ;
+- `narration_prompt.txt` : texte envoyé à ElevenLabs, avec balises d'émotion.
+
+`audio_peluche.py` contient aussi la bibliothèque d'instruments (piano, cordes, nappe, cloche, boîte à musique, pluie, tonnerre, tissu, ciseaux, machine à coudre…) à réutiliser : garder les fonctions, réécrire la partition.
