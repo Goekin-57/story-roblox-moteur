@@ -1,0 +1,8 @@
+{
+ "q06": "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='TENTATIVE %{eif\\:3+floor(t*1.9*3.3)\\:d}':fontcolor=white:fontsize=70:borderw=7:bordercolor=black:x=(w-text_w)/2:y=h*0.1",
+ "q13": "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='08\\:00':enable='lt(t,0.7)':fontcolor=white:fontsize=90:borderw=8:bordercolor=black:x=(w-text_w)/2:y=h*0.1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='13\\:00':enable='between(t,0.7,1.4)':fontcolor=white:fontsize=90:borderw=8:bordercolor=black:x=(w-text_w)/2:y=h*0.1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='18\\:00':enable='gt(t,1.4)':fontcolor=white:fontsize=90:borderw=8:bordercolor=black:x=(w-text_w)/2:y=h*0.1",
+ "q33": "eq=saturation=0.8",
+ "q34": "eq=saturation=0.8",
+ "q35": "eq=saturation=0.85",
+ "q36": "eq=saturation=1.15"
+}
