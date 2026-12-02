@@ -133,8 +133,9 @@ export const SHOTS = {
     return after(S, (t, d, k) => {
       m.pose({ t, pointFwd: 1.0, face: { mouth: 'smile', eye: k > 0.6 ? 'happy' : 'open' } });
       m.arms[1].rotation.x = -1.2 - 0.25 * Math.sin(k * 2);
-      const p = rel(m, 0.74, 1.0, 1.2); const down = V(-0.4, 1.9, -2.3);
-      n.root.position.copy(p.lerp(down, sm(0.2, 0.75, k))); n.root.rotation.y = -1.2;
+      const p = rel(m, 0.74, 1.0, 1.2); const down = V(-0.4, 1.56, -2.35); const u = sm(0.2, 0.75, k);
+      n.root.position.copy(p.lerp(down, u)); n.root.position.y += Math.sin(Math.PI * u) * 0.9; // arc over the crib rail
+      n.root.rotation.y = lerp(-1.2, 0.35, sm(0.55, 0.85, k));
       n.pose({ t, sit: k > 0.7 });
       fov(S, 48); rig(S.cam, k, [[1.2, 5.4, 0.9], [0.9, 5.2, 0.5]], [[-1.3, 1.9, -2.6], [-1.3, 1.9, -2.6]], linear);
     });
@@ -335,8 +336,7 @@ export const SHOTS = {
       e.pose({ t, face: SLEEP_SAD });
       n.pose({ t, alive: true, starGlow: sm(0.3, 0.7, k) });
       n.body.rotation.x = 0.35; n.arms[0].rotation.x = -1.35 * sm(0, 0.35, k); n.arms[0].rotation.z = -0.1; n.arms[0].scale.y = 1.7;
-      S.cam.up.set(0, 0, -1);
-      look(S, 48, V(-3.3, lerp(3.6, 3.45, k), -5.2), V(-3.25, 2.1, -5.25));
+      look(S, 46, V(lerp(-4.35, -4.25, k), lerp(3.25, 3.15, k), -4.45), V(-3.1, 2.0, -5.2));
     });
   },
   // ================================================================ SEQ 6
@@ -422,7 +422,7 @@ export const SHOTS = {
   },
   // 27 the room falls quiet: Nino tries to stand, legs trembling, leans on the lamp
   p27(S) {
-    const c = room(S, { preset: 'room_night', rain: true }); grade(c, { hemi: ['#a0acd0', 1.1] });
+    const c = room(S, { preset: 'room_night', rain: true }); grade(c, { hemi: ['#a0acd0', 0.8] }); c.nl.intensity *= 0.2; c.L.hemi.intensity = 0.7;
     const e = emmaInBed(S, c); e.pose({ face: SLEEP_SAD });
     const n = addN(S, 4, V(), 0.4); n.tear.visible = false;
     return after(S, (t, d, k) => {
@@ -469,7 +469,7 @@ export const SHOTS = {
     return after(S, (t, d, k) => {
       e.pose({ t, lookYaw: -0.5, face: { eye: 'open', brow: 'worried', mouth: 'o' } });
       n.pose({ eyes: 0 }); n.root.rotation.set(-Math.PI / 2 + 0.1, 0, 0.3);
-      fov(S, 44); rig(S.cam, k, [[-4.6, 2.95, -4.1], [-4.45, 2.85, -4.25]], [[-2.7, 1.8, -4.85], [-2.7, 1.8, -4.85]], linear);
+      fov(S, 46); rig(S.cam, k, [[-3.0, 3.75, -3.55], [-3.05, 3.65, -3.7]], [[-3.15, 1.85, -5.15], [-3.15, 1.85, -5.15]], linear);
     });
   },
   // 31 Emma holds Nino in her hands, touches the star: it stays dark
@@ -587,12 +587,12 @@ export const SHOTS = {
   p40(S) {
     const c = S.ctx = buildAlley(S.scene, { preset: 'street_day' }); grade(c, { sun: ['#ffd8a8', 1.5] });
     const e = addC(S, makeEmma('coat'), V(), -Math.PI / 2);
-    const bloom = glowSprite('#ffc860', 30, 0); bloom.material.depthTest = false; bloom.renderOrder = 10; bloom.position.set(-39.3, 2.0, -42); S.scene.add(bloom);
+    const bloom = glowSprite('#ffc860', 30, 0); bloom.renderOrder = 10; bloom.position.set(-39.3, 2.0, -42); S.scene.add(bloom);
     return after(S, (t, d, k) => {
       const o = sm(0.1, 0.45, k);
       c.door.rotation.y = -o * 1.6;
-      e.root.position.set(lerp(-37.0, -39.2, sm(0.3, 0.9, k)), 0, -42.2); e.pose({ t, walk: k > 0.3 ? 1.2 : 0 }); e.arms[1].rotation.x = -1.3 * (1 - o);
-      bloom.material.opacity = sm(0.35, 0.95, k) * 1.3; bloom.scale.setScalar(6 + 26 * sm(0.35, 1, k));
+      e.root.position.set(lerp(-37.0, -38.85, sm(0.3, 0.9, k)), 0, -42.2); e.pose({ t, walk: k > 0.3 ? 1.2 : 0 }); e.arms[1].rotation.x = -1.3 * (1 - o);
+      bloom.material.opacity = sm(0.35, 0.95, k) * 0.7; bloom.scale.setScalar(6 + 12 * sm(0.35, 1, k));
       fov(S, 54); rig(S.cam, k, [[-32.5, 2.6, -42.4], [-37.0, 2.4, -42.2]], [[-40, 2.2, -42], [-41, 2.0, -42]], easeIn);
     });
   },
@@ -853,8 +853,8 @@ export const SHOTS = {
     e.arms[1].rotation.x = -0.6;
     const n = addN(S, 5, V(-3.0, 2.12, -4.35), 0);
     return after(S, (t, d, k) => {
-      n.pose({ eyes: 0, heartGlow: 0.85 + Math.sin(t * 2) * 0.1 }); n.root.rotation.set(-Math.PI / 2 + 0.25, 0.4, 0); n.root.position.set(-3.0, 2.12, -4.35);
-      fov(S, 50); rig(S.cam, k, [[-2.0, 3.0, -3.6], [-0.8, 3.6, -2.2], [1.2, 4.6, 0.6]], [[-2.9, 2.1, -4.7], [-2.6, 2.0, -4.9], [-2.6, 2.0, -5.0]], easeOut);
+      n.pose({ eyes: 0, heartGlow: 0.85 + Math.sin(t * 2) * 0.1 }); n.root.rotation.set(-Math.PI / 2 + 0.2, 0, 0.25); n.root.position.set(-2.75, 1.95, -4.75);
+      fov(S, 50); rig(S.cam, k, [[-3.05, 3.7, -3.4], [-2.6, 4.3, -2.3], [-1.4, 5.4, 0.2]], [[-3.1, 1.95, -5.05], [-3.0, 1.95, -5.1], [-2.8, 1.9, -5.1]], easeOut);
     });
   },
 };
@@ -910,3 +910,26 @@ function thumb(S, st) {
 }
 SHOTS.thumbA = (S) => thumb(S, 1);
 SHOTS.thumbB = (S) => thumb(S, 4);
+
+// ---- intentional framings, declared for the automatic QC (see README, "Options par plan")
+const QC_DECL = {
+  p1: { focus: ['Nino'] }, p2: { focus: ['Nino'], matchCut: true }, p4: { focus: ['Nino'] },
+  p5: { allow: { Nino: ['back', 'hidden', 'clip'] } },            // handed over the crib rail
+  p7: { allow: { Nino: ['hidden'] } }, p8: { allow: { Emma: ['clip'] } }, p50b: { allow: { Emma: ['clip'] } }, // sitting under the covers
+  p10: { allow: { Emma: ['back'] } }, p12: { focus: ['Emma', 'Maman'] }, p14: { focus: ['Emma'] },
+  p16: { allow: { Emma: ['hidden', 'back'] } }, p17: { focus: ['Nino'] }, p3: { allow: { Nino: ['hidden'] } }, p18: { focus: ['Nino'], allow: { Nino: ['back', 'faceOut'] }, allowFlip: true, allowCam: ['fast'] },
+  p19: { focus: ['Nino'], allow: { Nino: ['faceOut'] }, allowCam: ['fast'] }, p22: { focus: ['Nino'] }, p24: { allow: { Nino: ['back', 'faceOut'], Emma: ['faceOut'] } },
+  p27: { focus: ['Nino'] }, p32: { allow: { Nino: ['hidden', 'back'] } }, p33: { allow: { Emma: ['clip'], Nino: ['back'] } },
+  p36: { allow: { Nino: ['hidden', 'clip'] } }, p38: { allow: { Emma: ['back', 'clip'] } }, p40: { allow: { Emma: ['back'] } },
+  p43: { allow: { Emma: ['back'] } }, p44: { focus: ['Emma'], allowCam: ['fast'], allow: { Emma: ['faceOut'] } }, p46: { allow: { Nino: ['back'] } },
+  p49: { focus: ['Nino'], allow: { Nino: ['faceOut'] } }, p51: { allow: { Nino: ['back'] } }, p50a: { allow: { Nino: ['hidden'] } },
+  p50c: { allow: { Nino: ['hidden', 'clip'], Emma: ['clip'] } }, p50d: { allow: { Nino: ['hidden', 'back'], Emma: ['hidden'] } },
+  p52: { allow: { Nino: ['hidden', 'back', 'clip'], Emma: ['back', 'clip'] }, allowCam: ['fast'] },
+  p54: { focus: ['Nino'], allow: { Nino: ['faceOut'] } }, p55: { allow: { Emma: ['hidden', 'back'] } },
+  p56: { allow: { Nino: ['hidden', 'back'], Emma: ['hidden'] } }, p58: { allow: { Nino: ['faceOut'] } },
+  p59: { allow: { Emma: ['hidden'] } }, p60: { allowFlip: true },
+};
+for (const [id, q] of Object.entries(QC_DECL)) {
+  const f = SHOTS[id]; if (!f) continue;
+  SHOTS[id] = S => { const u = f(S); S.qc = { ...(S.qc || {}), ...q }; return u; };
+}

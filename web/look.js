@@ -69,14 +69,16 @@ export function polish(S, renderer) {
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       if (!bb[i].intersectsBox(bb[j])) continue;
       const k = vol[i] < vol[j] ? i : j;
-      let hitF = null;
-      for (const F of faceList(boxes[i])) { for (const G of faceList(boxes[j])) if (F.n.dot(G.n) > 0 && coplanarOverlap(F, G) > 0) { hitF = k === i ? F : G; break; } if (hitF) break; }
-      if (!hitF) continue;
-      // pull the smaller box's two faces on that axis inward by 2.5 mm (invisible, kills the flicker)
-      const m = boxes[k], f = Math.max(0.9, 1 - 0.0025 / Math.max(hitF.hk, 0.001));
-      const ax = ['x', 'y', 'z'][hitF.k]; if (shrunk.has(m.uuid + ax)) continue;
-      m.scale[ax] *= f; m.updateMatrixWorld(true);
-      shrunk.add(m.uuid + ax); stats.zfix = (stats.zfix || 0) + 1;
+      // every axis on which the two boxes share a face (a sofa arm can share its bottom AND its front with the seat)
+      const hits = new Map();
+      for (const F of faceList(boxes[i])) for (const G of faceList(boxes[j])) if (F.n.dot(G.n) > 0 && coplanarOverlap(F, G) > 0) { const H = k === i ? F : G; hits.set(H.k, H); }
+      const m = boxes[k];
+      for (const [kk, H] of hits) {
+        const ax = ['x', 'y', 'z'][kk]; if (shrunk.has(m.uuid + ax)) continue;
+        // pull the smaller box's two faces on that axis inward by 2.5 mm (invisible, kills the flicker)
+        m.scale[ax] *= Math.max(0.9, 1 - 0.0025 / Math.max(H.hk, 0.001)); m.updateMatrixWorld(true);
+        shrunk.add(m.uuid + ax); stats.zfix = (stats.zfix || 0) + 1;
+      }
     }
   }
   S.polishStats = stats;

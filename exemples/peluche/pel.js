@@ -569,7 +569,7 @@ export function makeNightmare(origin, { n = 50, size = [0.5, 1.6], spread = 1.2,
   g.add(clouds);
   // abstract dream fragments: slowly spinning translucent shards
   const shards = [];
-  for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.12 + (i % 3) * 0.05), new THREE.MeshBasicMaterial({ color: ['#b88aff', '#6a5ac8', '#d8a8ff'][i % 3], transparent: true, opacity: 0.7, fog: false })); g.add(m); shards.push({ m, a: i / 9 * 6.28, r: 0.5 + (i % 3) * 0.3, h: 0.6 + (i % 4) * 0.25 }); }
+  for (let i = 0; i < 0; i++) { const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.12 + (i % 3) * 0.05), new THREE.MeshBasicMaterial({ color: ['#b88aff', '#6a5ac8', '#d8a8ff'][i % 3], transparent: true, opacity: 0.7, fog: false })); g.add(m); shards.push({ m, a: i / 9 * 6.28, r: 0.5 + (i % 3) * 0.3, h: 0.6 + (i % 4) * 0.25 }); }
   const sparks = makePuffs({ n: 40, color: '#c8a8ff', opacity: 1, size: [0.03, 0.08], life: 1.5, additive: true, fog: false, emit: (s, a) => origin.clone().add(V((s[0] - 0.5) * spread * 1.5, s[1] * 1.8, (s[2] - 0.5) * spread * 1.5)) });
   g.add(sparks);
   g.userData.pull = 0;
