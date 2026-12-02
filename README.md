@@ -85,4 +85,6 @@ bash ~/moteur/tools/assemble.sh nom_video                  # montage + vérifica
 - `audio_peluche.py` : musique et bruitages synthétisés, thème original, ducking, mixage ;
 - `narration_prompt.txt` : texte envoyé à ElevenLabs, avec balises d'émotion.
 
-`audio_peluche.py` contient aussi la bibliothèque d'instruments (piano, cordes, nappe, cloche, boîte à musique, pluie, tonnerre, tissu, ciseaux, machine à coudre…) à réutiliser : garder les fonctions, réécrire la partition.
+`audio_peluche.py` mixe quatre pistes : voix, musique, bruitages ponctuels et ambiances (pluie, vent, orage). Les ambiances ont leur propre réglage, calé sous la voix (15 dB dessous, et encore 8 dB de moins quand la voix parle), avec une pluie douce filtrée et un limiteur sur les coups de tonnerre.
+
+Il contient aussi la bibliothèque d'instruments (piano, cordes, nappe, cloche, boîte à musique, pluie, tonnerre, tissu, ciseaux, machine à coudre…) à réutiliser : garder les fonctions, réécrire la partition.

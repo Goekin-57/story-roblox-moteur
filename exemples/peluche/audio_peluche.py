@@ -13,7 +13,7 @@ rng = np.random.default_rng(7)
 st = lambda i: shots[i]['start']
 en = lambda i: shots[i]['start'] + shots[i]['dur']
 
-music = np.zeros((N, 2)); sfx = np.zeros((N, 2))
+music = np.zeros((N, 2)); sfx = np.zeros((N, 2)); amb = np.zeros((N, 2))  # amb = background ambiences (rain, wind, thunder)
 
 
 def add(buf, sig, t0, gain=1.0, pan=0.0):
@@ -242,10 +242,14 @@ def musicbox(m, vel=0.25):
 
 
 def rain(d, vel=0.3):
-    x = bp(noise(d), 900, 9000) * 0.6
-    for _ in range(int(d * 30)):
-        i = rng.integers(0, len(x) - 400); x[i:i + 300] += hp(noise(300 / SR), 2500) * np.exp(-np.arange(300) / 25) * rng.random() * 2
-    return x * env(d, 0.5, 0.8) * vel
+    """Soft rain bed: warm low-passed hiss with slow swells and gentle drops (no harsh clicks)."""
+    t = tt(d)
+    x = lp(bp(noise(d), 300, 6000), 3500) * 0.55
+    x *= 0.8 + 0.2 * np.sin(2 * np.pi * 0.11 * t + 1.3) * np.sin(2 * np.pi * 0.07 * t)
+    for _ in range(int(d * 45)):  # many small, soft drops instead of a few loud cracks
+        i = rng.integers(0, len(x) - 900)
+        x[i:i + 800] += bp(noise(800 / SR), 1200, 3800) * np.exp(-np.arange(800) / 120) * rng.random() * 0.35
+    return x * env(d, 1.2, 1.2) * vel
 
 
 def thunder(vel=0.6, d=3.5):
@@ -361,9 +365,9 @@ chords(S0(2), [(C, 4), (F, 4), (C, 4), (G, 4)], b2 * 0.95, 'pad', 0.11)
 theme(S0(2) + 0.2, b2, 'piano', 0, 0.22)
 theme(S0(2) + 0.2 + 12 * b2 * 0.5, b2 * 0.5, 'box', 0, 0.12, upto=6)
 add(sfx, kids(shots['p7']['dur'], 0.09), st('p7'))
-add(sfx, wind(shots['p7']['dur'], 0.08), st('p7'))
-add(sfx, thunder(0.35), st('p8') + 0.1)
-add(sfx, rain(shots['p8']['dur'], 0.12), st('p8'))
+add(amb, wind(shots['p7']['dur'], 0.08), st('p7'))
+add(amb, thunder(0.35), st('p8') + 0.1)
+add(amb, rain(shots['p8']['dur'], 0.12), st('p8'))
 
 # ---- 3  first traces: detuned theme, fabric, seam crack, mysterious pad
 theme(S0(3) + 0.1, 0.72, 'box', 0, 0.18, detune=0.7)
@@ -377,7 +381,7 @@ for i in range(3):
 add(sfx, rustle(1.2, 0.1), st('p12') + 0.4)
 
 # ---- 4  pretending to sleep: night, prominent tick-tock, chime, silence before Nino moves
-add(sfx, wind(S1(4) - S0(4), 0.06), S0(4))
+add(amb, wind(S1(4) - S0(4), 0.06), S0(4))
 add(music, pad([45, 52, 57, 62], S1(4) - S0(4), 0.08, 1.5, 0.5), S0(4))
 add(music, strings([57, 64], S1(4) - st('p14'), 0.05, 1500, 2.0, 0.8), st('p14'))
 for i in range(int((st('p16') + 0.6 - S0(4)) / 0.5)):
@@ -414,9 +418,9 @@ c0 = int((S1(6) - 1.0) * SR); c1 = int(S1(6) * SR)
 music[c0:c1] *= np.linspace(1, 0.1, c1 - c0)[:, None]
 
 # ---- 7  the night too many: rain, thunder, low piano, growing strings, tired breathing
-add(sfx, rain(S1(7) - S0(7) + 0.5, 0.35), S0(7))
-add(sfx, wind(S1(7) - S0(7), 0.18), S0(7))
-add(sfx, thunder(0.7), S0(7) + 0.3); add(sfx, thunder(0.45), st('p26') + 1.2); add(sfx, thunder(0.5), st('p28') + 0.5)
+add(amb, rain(S1(7) - S0(7) + 0.5, 0.16), S0(7))
+add(amb, wind(S1(7) - S0(7), 0.12), S0(7))
+add(amb, thunder(0.4), S0(7) + 0.3); add(amb, thunder(0.25), st('p26') + 1.2); add(amb, thunder(0.28), st('p28') + 0.5)
 for i, m in enumerate([33, 33, 36, 35, 33, 31, 33, 33]):
     add(music, piano(m + 12, 2.0, 0.28), S0(7) + i * 1.15)
 add(music, strings([45, 52, 57, 60], S1(7) - st('p26'), 0.09, 1600, 3.0, 0.6), st('p26'))
@@ -444,7 +448,7 @@ theme(st('p35') + 0.3, 0.42, 'box', 0, 0.12, upto=6)
 # ---- 10 the workshop: street, steps, light wind, shop bell, discovery music
 add(sfx, murmur(S1(10) - S0(10), 0.14), S0(10))
 add(sfx, birds(S1(10) - S0(10), 0.05), S0(10))
-add(sfx, wind(S1(10) - S0(10), 0.06), S0(10))
+add(amb, wind(S1(10) - S0(10), 0.06), S0(10))
 add(sfx, steps(st('p40') - st('p38') + 1, 0.4, 0.14), st('p38'))
 bt = st('p40') + 0.25 * shots['p40']['dur']
 add(sfx, bell(2093, 1.6, 0.18, 2.5), bt); add(sfx, bell(2637, 1.4, 0.14, 2.8), bt + 0.09)
@@ -480,7 +484,7 @@ theme(S0(13) + 0.2, b13, 'piano', 0, 0.2)
 for i in range(int(shots['p49']['dur'] / 0.35)):
     add(sfx, rustle(0.15, 0.08), st('p49') + i * 0.35)
 add(sfx, kids(shots['p50a']['dur'], 0.07), st('p50a'))
-add(sfx, thunder(0.25, 1.0), st('p50b'))
+add(amb, thunder(0.25, 1.0), st('p50b'))
 add(sfx, birds(shots['p50c']['dur'], 0.05), st('p50c'))
 c0 = int(st('p52') * SR); c1 = int((st('p52') + 0.6) * SR)
 music[c0:] *= 1.0
@@ -539,11 +543,20 @@ def rmsnorm(x, target):
     r = np.sqrt((x ** 2).mean()) + 1e-9
     return np.tanh(x / r * target / 0.6) * 0.6
 music = rmsnorm(music, 0.1); sfx = rmsnorm(sfx, 0.1)
+# Ambience bus: its level is set against the voice, never normalised with the other effects.
+# While someone speaks it sits about 18 dB under the voice while it speaks, 15 dB in the gaps; thunder peaks are softened.
+vr0 = np.sqrt((voice[np.abs(voice) > 0.01] ** 2).mean())
+act = np.abs(amb).max(1) > 1e-4
+ar = np.sqrt((amb[act] ** 2).mean()) if act.any() else 1
+amb = np.tanh(amb / ar * 2.0) / 2.0 * ar  # soft limiter on thunder cracks
+ar = np.sqrt((amb[act] ** 2).mean()) if act.any() else 1
+amb_gain = vr0 * 10 ** (-15 / 20) / ar
+amb_duck = 10 ** (-8 / 20) + (1 - 10 ** (-8 / 20)) * duck  # extra -8 dB under the voice
 vr = np.sqrt((voice[np.abs(voice) > 0.01] ** 2).mean())
-mix = np.stack([voice, voice], 1) + music * (vr / 0.1) * 0.40 * duck[:, None] + sfx * (vr / 0.1) * 0.32 * (0.5 + 0.5 * duck[:, None])
+mix = np.stack([voice, voice], 1) + music * (vr / 0.1) * 0.40 * duck[:, None] + sfx * (vr / 0.1) * 0.32 * (0.3 + 0.7 * duck[:, None]) + amb * amb_gain * amb_duck[:, None]
 mix = np.tanh(mix / np.abs(mix).max() * 1.1) / np.tanh(1.1) * 0.9
 sf.write('music.wav', music.astype(np.float32), SR)
-sf.write('sfx.wav', sfx.astype(np.float32), SR)
+sf.write('sfx.wav', sfx.astype(np.float32), SR); sf.write('amb.wav', (amb * amb_gain).astype(np.float32), SR)
 sf.write('voice_48k.wav', voice.astype(np.float32), SR)
 sf.write('mix.wav', mix.astype(np.float32), SR)
 print('ok', round(TOTAL, 2), 'rms voice', round(float(np.sqrt((voice ** 2).mean())), 3), 'rms mix', round(float(np.sqrt((mix ** 2).mean())), 3))
