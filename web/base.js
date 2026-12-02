@@ -232,6 +232,9 @@ export function makeChar(o) {
 
   const ch = {
     root, legs, arms, torso, neck, head, face, faceM, hat, c, expr: {},
+    // Scale the whole head (head block + face + hair + hat), never head.scale alone:
+    // the face and the hair are attached to the neck and would end up buried inside the head.
+    setHeadScale(k) { neck.scale.setScalar(k); },
     setFace(e) { this.expr = e; faceM.map = faceTex(c.skin, { mustache: c.mustache, beard: c.beard, ...e }); faceM.needsUpdate = true; },
     pose(p = {}) {
       const t = p.t || 0;

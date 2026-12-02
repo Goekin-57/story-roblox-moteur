@@ -180,6 +180,13 @@ export function runQC(S, renderer) {
     const hFrac = visH / 2;
     if (hFrac < (sub.minFrac ?? 0.06)) out.push({ level: sub.required ? 'ALERTE' : 'info', what: `${name} trop petit à l'écran (${Math.round(hFrac * 100)} % de la hauteur)` });
     if (!faceIn) continue;
+    // face decal buried inside the character's own head or hair (e.g. head scaled without its face)
+    {
+      const probe = fp.clone().addScaledVector(fn, 0.003);
+      const own = []; sub.root.traverse(o => { if (o.isMesh && o !== sub.face && !o.userData.qcIgnore && visibleInTree(o) && !isDescendant(o, sub.face) && !isIgnorable(o)) own.push(o); });
+      const inside = own.find(m => insideOBB(m, probe));
+      if (inside && sub.face.isMesh) { out.push({ level: 'ERREUR', what: `${name} : visage enfoui dans sa propre tête (« ${label(inside) === name ? 'tête ou cheveux' : label(inside)} »), on ne voit plus les yeux` }); continue; }
+    }
     // facing the camera
     const toCam = camPos.clone().sub(fp).normalize();
     const dot = fn.dot(toCam);

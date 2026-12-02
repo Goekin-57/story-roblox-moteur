@@ -47,7 +47,7 @@ export function makeEmma(outfit = 'sweater', age = 8) {
   if (outfit === 'coat') { const col = bx(1.1, 0.25, 0.64, mat('#1a8a8a'), 0.03); col.position.set(0, 1.08, 0); c.torso.add(col); for (let i = 0; i < 3; i++) { const b = bx(0.1, 0.1, 0.05, mat('#f6dc84')); b.position.set(0, 0.9 - i * 0.3, 0.3); c.torso.add(b); } }
   if (outfit === 'sweater') { const band = bx(1.06, 0.16, 0.6, mat('#e8c870')); band.position.y = 0.1; c.torso.add(band); }
   c.root.scale.setScalar(age >= 8 ? 0.72 : age >= 5 ? 0.6 : 0.48);
-  if (age < 5) { c.head.scale.setScalar(1.15); }
+  if (age < 5) c.setHeadScale(1.15); // bigger head for a toddler: face, hair and clip grow with it
   return c;
 }
 export function makeMother() {

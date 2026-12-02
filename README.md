@@ -28,6 +28,7 @@ histoire/
 - `web/base.js` : personnages en blocs `makeChar({..., name, hero})`, visages en texture de canevas, maisons, arbres, lampadaires.
   - Le clignement est maintenant optionnel (`pose({blink:true})`).
   - Les yeux fermés sont lisibles (paupière épaisse + cils).
+  - Pour agrandir une tête (enfant, bébé) : `perso.setHeadScale(1.15)`, jamais `perso.head.scale` seul (le visage et les cheveux resteraient enfouis dans la tête).
 - `web/env.js` : ambiances (`applyPreset`), ciel, terrain, forêt, neige, fumées (`makePuffs`), halos (`glowSprite`).
 - `web/style.js` : look global des blocs. `STYLE.round` (coins arrondis, 0 = blocs vifs) et `STYLE.outline` (épaisseur des contours, 1 = ancien look). Se règle une fois pour toute la vidéo.
 - `web/look.js` : finition automatique, appliquée à chaque plan après sa construction (désactivable avec `S.polish = false`) :
@@ -50,7 +51,7 @@ histoire/
   - `sway(cam, t)` : léger flottement « caméra à l'épaule » sans tremblement.
   - `lineSide(cam, A, B)` : côté de la ligne entre deux personnages ; garder le même signe dans toute une scène (règle des 180°).
 - `web/qc.js` + `tools/render.py qc` : contrôle qualité automatique.
-  - Pour chaque sujet : dans le cadre et assez grand, visage tourné vers la caméra, visage ni caché ni recouvert, aucune partie du corps qui traverse un meuble ou un objet, yeux fermés (info).
+  - Pour chaque sujet : dans le cadre et assez grand, visage tourné vers la caméra, visage ni caché ni recouvert ni enfoui dans sa propre tête, aucune partie du corps qui traverse un meuble ou un objet, yeux fermés (info).
   - Caméra : à l'intérieur d'un objet, collée à un objet (objet coupé), horizon penché, rotation trop rapide, mouvement saccadé, personnage qui traverse l'écran trop vite.
   - Image : scintillement (deux faces au même endroit), texture étirée, image brûlée (presque toute blanche), trop sombre, terne.
   - Raccords entre plans consécutifs d'une même séquence : règle des 180° (deux personnages qui changent de côté), faux raccord (même cadrage deux fois de suite).
