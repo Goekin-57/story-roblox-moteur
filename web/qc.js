@@ -117,12 +117,12 @@ export function runQC(S, renderer) {
   const allowCam = (S.qc && S.qc.allowCam) || [];   // e.g. ['tilt', 'close', 'zfight', 'clip']
   // camera inside a solid object
   for (const m of meshes) {
-    if (!solid(m)) continue;
+    if (m.isInstancedMesh || !solid(m)) continue; // instanced: the bbox is one instance at the origin
     if (insideOBB(m, camPos)) { out.push({ level: 'ERREUR', what: `caméra à l'intérieur de « ${label(m)} »` }); break; }
   }
   // camera so close to an object that it gets sliced by the near plane
   if (!allowCam.includes('close')) for (const m of meshes) {
-    if (!solid(m) || insideOBB(m, camPos)) continue;
+    if (m.isInstancedMesh || !solid(m) || insideOBB(m, camPos)) continue;
     const dd = distToOBB(m, camPos);
     if (dd < cam.near * 1.5 && inFrustum(cam, m)) { out.push({ level: 'ALERTE', what: `caméra collée à « ${label(m)} » (objet coupé à l'image)` }); break; }
   }

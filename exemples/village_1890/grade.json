@@ -1,0 +1,11 @@
+{
+ "p35": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,vignette=PI/4",
+ "p39": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,vignette=PI/4",
+ "p41": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,vignette=PI/4",
+ "p42": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,vignette=PI/4",
+ "p06": "vignette=PI/5",
+ "p30": "eq=saturation=1.25:contrast=1.05",
+ "p31": "eq=saturation=1.3:contrast=1.05",
+ "p47": "eq=saturation=1.2",
+ "p48": "eq=saturation=1.15"
+}
