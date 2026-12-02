@@ -53,3 +53,55 @@ export function frameAll(cam, points, dir, { margin = 1.25, fov } = {}) {
   cam.lookAt(c);
   return c;
 }
+
+// ---------------------------------------------------------------- smooth camera moves
+const V = a => (a.isVector3 ? a.clone() : new THREE.Vector3(...a));
+const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10); // ease in/out, no jerk
+
+// Camera path through key poses, always smooth (spline + ease in/out), horizon kept level.
+// keys: [{ pos:[x,y,z], look:[x,y,z], fov? }, ...] spread over the shot; u = t / d (0..1).
+// Usage in a shot: return (t, d) => { camPath(S.cam, KEYS, t / d); ... }
+export function camPath(cam, keys, u, { ease = true } = {}) {
+  const k = ease ? smooth(u) : Math.min(1, Math.max(0, u));
+  if (!cam.userData.paths) cam.userData.paths = new WeakMap();
+  let c = cam.userData.paths.get(keys);
+  if (!c) {
+    const P = keys.map(q => V(q.pos)), L = keys.map(q => V(q.look));
+    c = { pos: P.length > 1 ? new THREE.CatmullRomCurve3(P, false, 'centripetal') : null, look: L.length > 1 ? new THREE.CatmullRomCurve3(L, false, 'centripetal') : null, P, L };
+    cam.userData.paths.set(keys, c);
+  }
+  cam.position.copy(c.pos ? c.pos.getPoint(k) : c.P[0]);
+  cam.up.set(0, 1, 0); cam.lookAt(c.look ? c.look.getPoint(k) : c.L[0]);
+  const fovs = keys.map(q => q.fov).filter(Boolean);
+  if (fovs.length === keys.length && keys.length > 1) {
+    const x = k * (keys.length - 1), i = Math.min(keys.length - 2, Math.floor(x));
+    cam.fov = THREE.MathUtils.lerp(keys[i].fov, keys[i + 1].fov, x - i); cam.updateProjectionMatrix();
+  } else if (fovs.length === 1 && keys[0].fov && cam.fov !== keys[0].fov) { cam.fov = keys[0].fov; cam.updateProjectionMatrix(); }
+}
+
+// Slow orbit around a point (classic "emotional" move). from/to in degrees, 0 = camera on +z side.
+export function orbit(cam, center, { radius = 4, height = 1.5, from = -15, to = 15, lookY = 0 } = {}, u) {
+  const a = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(from, to, smooth(u)));
+  const c = V(center);
+  cam.position.set(c.x + Math.sin(a) * radius, c.y + height, c.z + Math.cos(a) * radius);
+  cam.up.set(0, 1, 0); cam.lookAt(c.x, c.y + lookY, c.z);
+}
+
+// Gentle push-in / pull-out on a subject: dist goes from d0 to d1 along the current viewing axis.
+export function push(cam, target, dir, d0, d1, u, lookOffset = [0, 0, 0]) {
+  const t = V(target).add(V(lookOffset)), n = V(dir).normalize();
+  cam.position.copy(t).addScaledVector(n, THREE.MathUtils.lerp(d0, d1, smooth(u)));
+  cam.up.set(0, 1, 0); cam.lookAt(t);
+}
+
+// Handheld feeling without jitter: tiny, slow, smooth sway (amplitude in world units).
+export function sway(cam, t, amp = 0.02) {
+  cam.position.x += Math.sin(t * 0.7) * amp; cam.position.y += Math.sin(t * 0.53 + 1) * amp * 0.6;
+}
+
+// Which side of the line A->B the camera is on (+1 / -1). Keep the same sign for every shot of a
+// dialogue/scene to respect the 180-degree rule (characters keep their left/right sides).
+export function lineSide(cam, a, b) {
+  const A = V(a), B = V(b), d = B.sub(A), c = cam.position.clone().sub(A);
+  return Math.sign(d.x * c.z - d.z * c.x) || 1;
+}

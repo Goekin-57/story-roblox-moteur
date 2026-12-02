@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>html,body{margin:0;background:#000;overflow:hidden}</style>
-<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 </head><body>
 <script type="module">
 import * as THREE from 'three';
 import { SHOTS } from './shots.js';
-import { runQC } from './qc.js';
+import { runQC, screenData } from './qc.js';
 import { hero } from './helpers.js';
+import { polish } from './look.js';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1080), H = +(q.get('h') || 1920);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -21,13 +22,14 @@ window.setupShot = (id, words) => {
   const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 9000);
   S = { scene, cam, words: words || [], ctx: {} };
   update = SHOTS[id](S); window.__S = S;
+  if (S.polish !== false) polish(S, renderer);  // textures, outlines, shadows
   if (!S.subjects) {  // auto-declare every character found in the scene
     scene.traverse(o => { const ch = o.userData && o.userData.char; if (ch && !ch._qc) { ch._qc = true; hero(S, ch.name, ch, { required: ch.hero }); } });
   }
   return true;
 };
 window.frame = (t, d) => { update(t, d); renderer.render(S.scene, S.cam); return true; };
-window.qc = () => runQC(S, renderer); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
+window.qc = () => runQC(S, renderer); window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
 window.ready = true;
 </script>
 </body></html>

@@ -158,7 +158,7 @@ export function buildBedroom(scene, { preset = 'room_day', blanketCut = false, r
   const duvetM = new THREE.MeshLambertMaterial({ map: tex(256, 256, (c, W, H) => { c.fillStyle = '#fbeee2'; c.fillRect(0, 0, W, H); c.fillStyle = '#f6c8d4'; for (let y = 0; y < H; y += 64) c.fillRect(0, y, W, 24); }, [2, 2]) });
   const duvet = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.4, 3.8, 8, 2, 8), duvetM);
   { const p = duvet.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) p.setY(i, y + Math.sin(p.getX(i) * 2) * 0.05 + Math.cos(p.getZ(i) * 1.5) * 0.05); } duvet.geometry.computeVertexNormals(); }
-  duvet.position.set(0, 1.5, 0.75); duvet.castShadow = true; duvet.receiveShadow = true; bed.add(duvet); duvet.userData.label = 'couette'; pillow.userData.label = 'oreiller'; bed.userData.label = 'lit';
+  duvet.position.set(0, 1.5, 0.75); duvet.castShadow = true; duvet.receiveShadow = true; bed.add(duvet); duvet.userData.label = 'couette'; duvet.userData.soft = true; pillow.userData.label = 'oreiller'; bed.userData.label = 'lit';
   // star blanket draped on the bed, hanging down the side (the climbing route)
   const blanketM = new THREE.MeshLambertMaterial({ map: blanketTex(blanketCut), side: THREE.DoubleSide });
   const blanket = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6, 12, 18), blanketM);
@@ -168,7 +168,7 @@ export function buildBedroom(scene, { preset = 'room_day', blanketCut = false, r
       if (u < 1.0) { X = u; Y = 0; } else { X = 1.0 + Math.sin((u - 1.0) * 0.5) * 0.12; Y = -(u - 1.0) * 1.2; }
       p.setXYZ(i, X, Y + Math.sin(y * 3) * 0.02, y + Math.sin(u * 4) * 0.05); }
     blanket.geometry.computeVertexNormals(); }
-  blanket.rotation.x = 0; blanket.position.set(0.88, 1.74, 1.0); blanket.userData.label = 'couverture étoilée'; blanket.castShadow = true; bed.add(blanket);
+  blanket.rotation.x = 0; blanket.position.set(0.88, 1.74, 1.0); blanket.userData.label = 'couverture étoilée'; blanket.userData.soft = true; blanket.castShadow = true; bed.add(blanket);
   // nightstand + moon night-light + clock
   const ns = new THREE.Group(); ns.position.set(-0.9, 0, -5.0); g.add(ns); ns.userData.label = 'table de chevet';
   const nsb = bx(1.5, 1.6, 1.3, wood, 0.04); nsb.position.y = 0.8; ns.add(nsb);

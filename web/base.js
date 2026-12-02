@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { blockGeo, addOutline, OUTLINE_MAT } from './style.js';
 
 // ---------------------------------------------------------------- helpers
 export function rng(seed) {
@@ -11,7 +12,7 @@ export const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp01 = t => Math.max(0, Math.min(1, t));
 
-const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1a1020, side: THREE.BackSide });
+const OUTLINE = OUTLINE_MAT;
 const matCache = {};
 export function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
@@ -19,14 +20,9 @@ export function mat(color, opts = {}) {
   return matCache[key];
 }
 function box(w, h, d, material, outline = 0) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const m = new THREE.Mesh(g, material);
+  const m = new THREE.Mesh(blockGeo(w, h, d), material);
   m.castShadow = true; m.receiveShadow = true;
-  if (outline) {
-    const o = new THREE.Mesh(g, OUTLINE);
-    o.scale.set(1 + outline / w, 1 + outline / h, 1 + outline / d);
-    m.add(o);
-  }
+  if (outline) addOutline(m, w, h, d, outline);
   return m;
 }
 
@@ -46,7 +42,8 @@ export function faceTex(skin, e) {
   const key = skin + JSON.stringify(e);
   if (faceCache[key]) return faceCache[key];
   const t = canvasTex(256, 256, (g, W, H) => {
-    g.fillStyle = skin; g.fillRect(0, 0, W, H);
+    // rounded corners so the face decal never sticks out of the rounded head
+    g.fillStyle = skin; g.beginPath(); g.roundRect(0, 0, W, H, 18); g.fill();
     const lx = (e.look?.[0] || 0) * 10, ly = (e.look?.[1] || 0) * 10;
     const eyeY = 118, ex = [80, 176];
     // blush
@@ -177,7 +174,7 @@ export function makeChar(o) {
   }
   const neck = new THREE.Group(); neck.position.y = 1.15; torso.add(neck);
   const head = box(1.0, 1.0, 1.0, skinM, OL); head.position.y = 0.55; neck.add(head);
-  const faceM = new THREE.MeshLambertMaterial({ map: faceTex(c.skin, {}), transparent: false });
+  const faceM = new THREE.MeshLambertMaterial({ map: faceTex(c.skin, {}), transparent: false, alphaTest: 0.5 });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), faceM);
   face.position.set(0, 0.53, 0.505); neck.add(face);
   // hair

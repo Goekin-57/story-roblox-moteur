@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { blockGeo, addOutline, OUTLINE_MAT } from './style.js';
 import { mat, rng, lerp, clamp01 } from './base.js';
 import { glowSprite, makePuffs } from './env.js';
 
-const OUT = new THREE.MeshBasicMaterial({ color: 0x0e0a14, side: THREE.BackSide });
+const OUT = OUTLINE_MAT;
 export function bx(w, h, d, m, ol = 0) {
-  const g = new THREE.BoxGeometry(w, h, d); const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true;
-  if (ol) { const q = new THREE.Mesh(g, OUT); q.scale.set(1 + ol / w, 1 + ol / h, 1 + ol / d); o.add(q); }
+  const o = new THREE.Mesh(blockGeo(w, h, d), m); o.castShadow = true; o.receiveShadow = true;
+  if (ol) addOutline(o, w, h, d, ol, OUT);
   return o;
 }
 export function cyl(rt, rb, h, m, seg = 16) { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.castShadow = true; o.receiveShadow = true; return o; }

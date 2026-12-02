@@ -99,28 +99,115 @@ def video(ids):
         b.close()
 
 
+def image_checks(path, opts):
+    """Exposure checks on a still: washed-out white frame, too dark, flat."""
+    import numpy as np
+    from PIL import Image
+    L = np.asarray(Image.open(path).convert('L'), dtype=np.float32)
+    mean, sd = float(L.mean()), float(L.std())
+    out = []
+    allow = opts.get('allowImage', [])
+    if mean > 225 and sd < 25 and 'bright' not in allow:      # almost all white, no detail left
+        out.append(('ALERTE', f'image brûlée : presque tout blanc (luminosité {round(mean)}/255, contraste {round(sd)})'))
+    if mean < 22 and 'dark' not in allow:
+        out.append(('ALERTE', f'image trop sombre (luminosité moyenne {round(mean)}/255)'))
+    elif sd < 14 and 'flat' not in allow and mean <= 225:
+        out.append(('info', f'image terne, peu de contraste (écart {round(sd)})'))
+    return out
+
+
+def ang(a, b):
+    import math
+    d = sum(x * y for x, y in zip(a, b)); d = max(-1, min(1, d))
+    return math.degrees(math.acos(d))
+
+
+def motion_checks(pg, t, d, opts):
+    """Camera motion around t: speed of the view and of the subjects on screen, shaking."""
+    dt = 1 / FPS
+    samples = []
+    for k in range(3):
+        pg.evaluate('([t, d]) => frame(t, d)', [min(d, t + k * dt), d])
+        samples.append(pg.evaluate('qcData()'))
+    out = []
+    allow = opts.get('allowCam', [])
+    w1, w2 = ang(samples[0]['dir'], samples[1]['dir']) / dt, ang(samples[1]['dir'], samples[2]['dir']) / dt
+    if max(w1, w2) > 75 and 'fast' not in allow:
+        out.append(('ALERTE', f'caméra qui tourne trop vite ({round(max(w1, w2))}°/s)'))
+    # jitter: direction changes erratically from one frame to the next
+    if min(w1, w2) > 4 and max(w1, w2) / max(min(w1, w2), 0.01) > 4 and 'shake' not in allow:
+        out.append(('info', 'caméra saccadée (vitesse irrégulière d\'une image à l\'autre)'))
+    s0 = {s['name']: s for s in samples[0]['subs']}
+    for s in samples[1]['subs']:
+        if s['name'] in s0 and s.get('req'):
+            v = ((s['x'] - s0[s['name']]['x']) ** 2 + (s['y'] - s0[s['name']]['y']) ** 2) ** 0.5 / 2 / dt
+            if v > 0.9 and 'fast' not in allow:
+                out.append(('ALERTE', f"{s['name']} traverse l'écran trop vite ({round(v*100)} % de l'écran par seconde)"))
+    return out, samples[0]
+
+
+def cross_checks(order, data, opts={}):
+    """Continuity between consecutive shots of the same sequence."""
+    out = []
+    for a, b in zip(order, order[1:]):
+        if a not in data or b not in data or shots[a].get('seq') != shots[b].get('seq'):
+            continue
+        A, B = data[a][-1], data[b][0]
+        sa, sb = {s['name']: s for s in A['subs']}, {s['name']: s for s in B['subs']}
+        common = [n for n in sa if n in sb]
+        # 180-degree rule: two characters swap sides between the shots
+        for i in range(len(common)):
+            for j in range(i + 1, len(common)):
+                p, q = common[i], common[j]
+                da, db = sa[p]['x'] - sa[q]['x'], sb[p]['x'] - sb[q]['x']
+                if abs(da) > 0.15 and abs(db) > 0.15 and da * db < 0 and not opts.get(b, {}).get('allowFlip'):
+                    out.append((b, 'ALERTE', f'règle des 180° : {p} et {q} changent de côté entre {a} et {b}'))
+        # jump cut: almost the same framing twice in a row
+        ma = max(sa, key=lambda n: sa[n]['size']) if sa else None
+        mb = max(sb, key=lambda n: sb[n]['size']) if sb else None
+        if ma and ma == mb and not opts.get(b, {}).get('matchCut'):
+            main = ma
+            r = sb[main]['size'] / max(sa[main]['size'], 1e-3)
+            if ang(A['dir'], B['dir']) < 15 and 0.8 < r < 1.25 and abs(sa[main]['x'] - sb[main]['x']) < 0.25:
+                out.append((b, 'ALERTE', f'faux raccord : {b} a presque le même cadrage que {a} sur {main} (changer d\'angle ou de taille)'))
+    return out
+
+
 def qc(ids, fracs=(0.1, 0.5, 0.9)):
     os.makedirs(os.path.join(ROOT, 'stills'), exist_ok=True)
     lines, n_err, n_warn = [], 0, 0
+    data, allopts = {}, {}
     with sync_playwright() as p:
         b, pg = open_page(p)
         for sid in ids:
             d = shots[sid]['dur']
-            load(pg, sid)
+            try:
+                load(pg, sid)
+            except Exception as e:
+                lines.append(f'{sid:6s} ERREUR  le plan ne se construit pas : {str(e)[:200]}'); n_err += 1; print(sid, 'ERREUR', flush=True); continue
+            opts = pg.evaluate('qcOpts()'); allopts[sid] = opts
             found = {}
+            data[sid] = []
             for f in fracs:
                 t = round(d * f * FPS) / FPS
                 pg.evaluate('([t, d]) => frame(t, d)', [t, d])
-                open(os.path.join(ROOT, 'stills', f'{sid}_{int(f*100):02d}.jpg'), 'wb').write(jpg(pg, 0.85))
-                for r in pg.evaluate('qc()'):
-                    key = (r['level'], r['what'])
+                still = os.path.join(ROOT, 'stills', f'{sid}_{int(f*100):02d}.jpg')
+                open(still, 'wb').write(jpg(pg, 0.85))
+                res = [(r['level'], r['what']) for r in pg.evaluate('qc()')]
+                res += image_checks(still, opts)
+                mo, sd = motion_checks(pg, t, d, opts)
+                res += mo; data[sid].append(sd)
+                for key in res:
                     found.setdefault(key, []).append(f'{int(f*100)}%')
             issues = sorted(found.items(), key=lambda kv: ['ERREUR', 'ALERTE', 'info'].index(kv[0][0]))
             for (lvl, what), when in issues:
-                lines.append(f'{sid:6s} {lvl:7s} {what}  [{", ".join(when)}]')
+                lines.append(f'{sid:6s} {lvl:7s} {what}  [{", ".join(sorted(set(when)))}]')
                 n_err += lvl == 'ERREUR'; n_warn += lvl == 'ALERTE'
             print(sid, 'ok' if not any(l != 'info' for (l, _) in found) else f'{sum(l != "info" for (l, _) in found)} problème(s)', flush=True)
         b.close()
+    order = [s for s in shots if s in data]
+    for (sid, lvl, what) in cross_checks(order, data, allopts):
+        lines.append(f'{sid:6s} {lvl:7s} {what}  [raccord]'); n_warn += lvl == 'ALERTE'
     rep_ = os.path.join(ROOT, 'qc_report.txt')
     open(rep_, 'w').write('\n'.join(lines) + f'\n\n{n_err} erreur(s), {n_warn} alerte(s)\n')
     print(f'{n_err} erreur(s), {n_warn} alerte(s) -> {rep_}')

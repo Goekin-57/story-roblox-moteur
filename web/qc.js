@@ -24,8 +24,61 @@ function isDescendant(o, root) { for (let p = o; p; p = p.parent) if (p === root
 function label(o) {
   for (let p = o; p; p = p.parent) if (p.userData && p.userData.label) return p.userData.label;
   for (let p = o; p; p = p.parent) if (p.name) return p.name;
-  const g = o.geometry && o.geometry.type ? o.geometry.type.replace('Geometry', '') : 'objet';
-  return g;
+  // unnamed object: describe it by size and position so it can be found in the code
+  const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const f = v => (Math.round(v * 10) / 10).toString();
+  return `objet sans nom ${f(s.x)}×${f(s.y)}×${f(s.z)} à (${f(c.x)}, ${f(c.y)}, ${f(c.z)})`;
+}
+
+// ---- oriented-box helpers (exact for rotated objects, unlike Box3)
+const _inv = new THREE.Matrix4(), _lp = new THREE.Vector3();
+function localBox(m) { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; }
+function insideOBB(m, p, shrink = 0) {
+  _inv.copy(m.matrixWorld).invert(); _lp.copy(p).applyMatrix4(_inv);
+  const b = localBox(m);
+  if (shrink) { const s = new THREE.Vector3(); m.getWorldScale(s); const k = [shrink / Math.abs(s.x || 1), shrink / Math.abs(s.y || 1), shrink / Math.abs(s.z || 1)];
+    return _lp.x > b.min.x + k[0] && _lp.x < b.max.x - k[0] && _lp.y > b.min.y + k[1] && _lp.y < b.max.y - k[1] && _lp.z > b.min.z + k[2] && _lp.z < b.max.z - k[2]; }
+  return b.containsPoint(_lp);
+}
+function distToOBB(m, p) { // world distance from p to the box surface (0 if inside)
+  _inv.copy(m.matrixWorld).invert(); _lp.copy(p).applyMatrix4(_inv);
+  const b = localBox(m), c = _lp.clone().clamp(b.min, b.max);
+  return c.applyMatrix4(m.matrixWorld).distanceTo(p);
+}
+function worldSize(m) { const s = new THREE.Vector3(); m.getWorldScale(s); return localBox(m).getSize(new THREE.Vector3()).multiply(new THREE.Vector3(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z))); }
+const isBoxG = g => !!g && (g instanceof THREE.BoxGeometry || /Box/.test(g.type));
+function solid(m) { const sz = worldSize(m); return Math.min(sz.x, sz.y, sz.z) >= 0.02 && Math.max(sz.x, sz.y, sz.z) <= 25; }
+function soft(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.soft) return true; return false; }
+function charOf(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.char) return p; return null; }
+function inFrustum(cam, m) { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); return f.intersectsObject(m); }
+function screenFrac(cam, m) { // fraction of the screen covered by the mesh's bounding box
+  const bb = new THREE.Box3().setFromObject(m); const xs = [], ys = [];
+  for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) { const v = new THREE.Vector3(x, y, z).project(cam); if (v.z > 1) continue; xs.push(Math.max(-1, Math.min(1, v.x))); ys.push(Math.max(-1, Math.min(1, v.y))); }
+  if (!xs.length) return 0; return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) / 4;
+}
+
+// z-fighting: two different boxes sharing the same surface (same plane, overlapping) flicker
+export function faceList(m) {
+  const b = localBox(m), out = [], e = m.matrixWorld.elements;
+  const ax = [new THREE.Vector3(e[0], e[1], e[2]), new THREE.Vector3(e[4], e[5], e[6]), new THREE.Vector3(e[8], e[9], e[10])];
+  const len = ax.map(a => a.length()); ax.forEach(a => a.normalize());
+  const c = b.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+  const half = b.getSize(new THREE.Vector3()).multiplyScalar(0.5); const h = [half.x * len[0], half.y * len[1], half.z * len[2]];
+  for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+    const n = ax[k].clone().multiplyScalar(s), p = c.clone().addScaledVector(n, h[k]);
+    const i = (k + 1) % 3, j = (k + 2) % 3;
+    out.push({ n, p, k, a: ax[i], b: ax[j], ha: h[i], hb: h[j], hk: h[k], area: 4 * h[i] * h[j] });
+  }
+  return out;
+}
+export function coplanarOverlap(F, G) {
+  if (F.n.dot(G.n) < 0.999 && F.n.dot(G.n) > -0.999) return 0;
+  const gap = Math.abs(G.p.clone().sub(F.p).dot(F.n)); if (gap > 0.0015) return 0;
+  const d = G.p.clone().sub(F.p);
+  // project G's extent onto F's in-plane axes (exact when edges are aligned, conservative otherwise)
+  const ga = Math.abs(G.a.dot(F.a)) * G.ha + Math.abs(G.b.dot(F.a)) * G.hb, gb = Math.abs(G.a.dot(F.b)) * G.ha + Math.abs(G.b.dot(F.b)) * G.hb;
+  const oa = Math.min(F.ha, d.dot(F.a) + ga) - Math.max(-F.ha, d.dot(F.a) - ga), ob = Math.min(F.hb, d.dot(F.b) + gb) - Math.max(-F.hb, d.dot(F.b) - gb);
+  return oa > 0.01 && ob > 0.01 ? oa * ob : 0;
 }
 
 export function facePoint(sub) {
@@ -36,6 +89,23 @@ export function facePoint(sub) {
   return { p, n };
 }
 
+export function screenData(S) {
+  const cam = S.cam; cam.updateMatrixWorld(true); S.scene.updateMatrixWorld(true);
+  const dir = new THREE.Vector3(); cam.getWorldDirection(dir);
+  const subs = [];
+  for (const sub of (S.subjects || [])) {
+    if (!visibleInTree(sub.root)) continue;
+    const { p } = facePoint(sub); const v = p.clone().project(cam);
+    const bb = new THREE.Box3().setFromObject(sub.root); const h = bb.getSize(new THREE.Vector3()).y;
+    const xs = [], ys = [];
+    for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) { const q = new THREE.Vector3(x, y, z).project(cam); if (q.z > 1) continue; xs.push(Math.max(-1, Math.min(1, q.x))); ys.push(Math.max(-1, Math.min(1, q.y))); }
+    const size = xs.length ? Math.max((Math.max(...xs) - Math.min(...xs)) * cam.aspect, Math.max(...ys) - Math.min(...ys)) / 2 : 0;  // fraction of screen height
+    if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue;
+    subs.push({ name: sub.name, x: v.x, y: v.y, size, h, req: !!sub.required });
+  }
+  return { pos: cam.position.toArray(), dir: dir.toArray(), fov: cam.fov, subs };
+}
+
 export function runQC(S, renderer) {
   const out = [];
   const cam = S.cam; cam.updateMatrixWorld(true);
@@ -44,12 +114,44 @@ export function runQC(S, renderer) {
   scene.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && visibleInTree(o) && !isIgnorable(o)) meshes.push(o); });
   const camPos = cam.position.clone();
 
+  const allowCam = (S.qc && S.qc.allowCam) || [];   // e.g. ['tilt', 'close', 'zfight', 'clip']
   // camera inside a solid object
   for (const m of meshes) {
-    tmpBox.setFromObject(m);
-    const sz = tmpBox.getSize(new THREE.Vector3());
-    if (Math.min(sz.x, sz.y, sz.z) < 0.02 || Math.max(sz.x, sz.y, sz.z) > 25) continue;
-    if (tmpBox.containsPoint(camPos)) { out.push({ level: 'ERREUR', what: `caméra à l'intérieur de « ${label(m)} »` }); break; }
+    if (!solid(m)) continue;
+    if (insideOBB(m, camPos)) { out.push({ level: 'ERREUR', what: `caméra à l'intérieur de « ${label(m)} »` }); break; }
+  }
+  // camera so close to an object that it gets sliced by the near plane
+  if (!allowCam.includes('close')) for (const m of meshes) {
+    if (!solid(m) || insideOBB(m, camPos)) continue;
+    const dd = distToOBB(m, camPos);
+    if (dd < cam.near * 1.5 && inFrustum(cam, m)) { out.push({ level: 'ALERTE', what: `caméra collée à « ${label(m)} » (objet coupé à l'image)` }); break; }
+  }
+  // horizon: camera rolled sideways
+  { const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion); const roll = Math.asin(Math.max(-1, Math.min(1, right.y))) * 180 / Math.PI;
+    if (Math.abs(roll) > 4 && !allowCam.includes('tilt')) out.push({ level: Math.abs(roll) > 10 ? 'ALERTE' : 'info', what: `caméra penchée de ${Math.round(Math.abs(roll))}° (horizon pas droit)` }); }
+  // z-fighting between boxes on screen
+  if (!allowCam.includes('zfight')) {
+    const boxes = meshes.filter(m => isBoxG(m.geometry) && !m.isInstancedMesh && solid(m) && inFrustum(cam, m) && screenFrac(cam, m) > 0.004);
+    const faces = boxes.map(faceList), boxesW = boxes.map(m => new THREE.Box3().setFromObject(m).expandByScalar(0.01));
+    let n = 0;
+    for (let i = 0; i < boxes.length && n < 3; i++) for (let j = i + 1; j < boxes.length && n < 3; j++) {
+      if (!boxesW[i].intersectsBox(boxesW[j]) || boxes[i].material === boxes[j].material && !boxes[i].material.map) continue;
+      let best = 0, at = null; for (const F of faces[i]) for (const G of faces[j]) { if (F.n.dot(G.n) < 0) continue; const o = coplanarOverlap(F, G); if (o > best) { best = o; at = F.p; } }
+      if (!best) continue;
+      const dist = Math.max(0.1, at.distanceTo(camPos)), hh = 2 * dist * Math.tan(cam.fov * Math.PI / 360);
+      if (best / (hh * hh * cam.aspect) > 0.002) { n++; out.push({ level: 'ALERTE', what: `scintillement : « ${label(boxes[i])} » et « ${label(boxes[j])} » ont une face au même endroit` }); }
+    }
+  }
+  // stretched textures on large planes (boxes are fixed automatically by look.js)
+  for (const m of meshes) {
+    const mt = Array.isArray(m.material) ? m.material[0] : m.material;
+    if (!mt.map || mt.map.wrapS !== THREE.RepeatWrapping || m.geometry.type !== 'PlaneGeometry' || m.userData.keepUV || (mt.userData && mt.userData.tile)) continue;
+    const img = mt.map.image; if (!img || !img.width) continue;
+    const sz = worldSize(m), dims = [sz.x, sz.y, sz.z].sort((a, b) => b - a);
+    const p = m.geometry.parameters, sc = new THREE.Vector3(); m.getWorldScale(sc);
+    const tw = p.width * Math.abs(sc.x) / mt.map.repeat.x, th = p.height * Math.abs(sc.y) / mt.map.repeat.y;
+    const r = (tw / th) / (img.width / img.height);
+    if ((r > 2.2 || r < 0.45) && screenFrac(cam, m) > 0.05) out.push({ level: 'ALERTE', what: `texture étirée sur « ${label(m)} » (x${(r > 1 ? r : 1 / r).toFixed(1)})` });
   }
 
   for (let sub of (S.subjects || [])) {
@@ -90,11 +192,23 @@ export function runQC(S, renderer) {
     // face buried in another object (e.g. a duvet over the head)
     const probe = fp.clone().addScaledVector(fn, 0.04);
     for (const m of meshes) {
-      if (isDescendant(m, sub.root)) continue;
-      tmpBox.setFromObject(m);
-      const sz = tmpBox.getSize(new THREE.Vector3());
-      if (Math.min(sz.x, sz.y, sz.z) < 0.02 || Math.max(sz.x, sz.y, sz.z) > 25) continue;
-      if (!sub.allowHidden && tmpBox.containsPoint(probe) && m.geometry && m.geometry.type.startsWith('Box')) { out.push({ level: lvl, what: `${name} : visage recouvert par « ${label(m)} »` }); break; }
+      if (isDescendant(m, sub.root) || !solid(m)) continue;
+      if (!sub.allowHidden && isBoxG(m.geometry) && insideOBB(m, probe)) { out.push({ level: lvl, what: `${name} : visage recouvert par « ${label(m)} »` }); break; }
+    }
+    // body parts going through furniture / other characters ("texture inside another")
+    if (!allow.includes('clip')) {
+      const parts = []; sub.root.traverse(o => { if (o.isMesh && !o.userData.qcIgnore && isBoxG(o.geometry) && visibleInTree(o)) parts.push(o); });
+      let hit = null;
+      for (const part of parts) {
+        const c = new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3());
+        for (const m of meshes) {
+          if (isDescendant(m, sub.root) || soft(m) || !solid(m) || !isBoxG(m.geometry)) continue;
+          if (charOf(m)) continue; // touching another character (hug, hand in hand) is fine
+          if (insideOBB(m, c, 0.04)) { hit = [part, m]; break; }
+        }
+        if (hit) break;
+      }
+      if (hit) out.push({ level: sub.required ? 'ALERTE' : 'info', what: `${name} : une partie du corps traverse « ${label(hit[1])} »` });
     }
     // eyes
     if (sub.eyesClosed && sub.eyesClosed() && !sub.allowClosed) out.push({ level: 'info', what: `${name} : yeux fermés` });

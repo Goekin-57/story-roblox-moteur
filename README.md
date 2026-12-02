@@ -29,6 +29,14 @@ histoire/
   - Le clignement est maintenant optionnel (`pose({blink:true})`).
   - Les yeux fermés sont lisibles (paupière épaisse + cils).
 - `web/env.js` : ambiances (`applyPreset`), ciel, terrain, forêt, neige, fumées (`makePuffs`), halos (`glowSprite`).
+- `web/style.js` : look global des blocs. `STYLE.round` (coins arrondis, 0 = blocs vifs) et `STYLE.outline` (épaisseur des contours, 1 = ancien look). Se règle une fois pour toute la vidéo.
+- `web/look.js` : finition automatique, appliquée à chaque plan après sa construction (désactivable avec `S.polish = false`) :
+  - textures nettes et jamais étirées sur les blocs (les UV suivent la vraie taille de chaque face) ;
+  - deux blocs qui partagent une face (scintillement) : le plus petit est rentré de 2,5 mm ;
+  - contours exclus du contrôle qualité, ombres plus douces.
+  - Un objet peut garder ses UV d'origine avec `obj.userData.keepUV = true` (étiquette, affiche…).
+- `web/textures.js` : bibliothèque de matières procédurales à échelle cohérente : `surface('planks', { color: '#a0703c', tile: 1.2 })`.
+  Matières : wood, planks, fabric, knit, brick, stone, cobble, grass, dirt, sand, tiles, plaster, carpet, metal, paper, leaves, water. `tile` = taille d'un motif en unités du monde, identique sur toutes les faces.
 - `web/train.js` : primitives (`bx`, `cyl`, `woodMat`) et trains.
 - `web/props.js` : horloges, gares, intérieurs, accessoires.
 - `web/helpers.js` :
@@ -37,17 +45,23 @@ histoire/
   - `placeOn(scene, obj, x, z)` : pose un objet sur la surface en dessous (sol, lit, table).
   - `heroLight(S, cible)` : petite lumière qui suit un héros pour garder ses vraies couleurs.
   - `frameAll(cam, points, dir)` : cadre la caméra pour faire entrer plusieurs sujets dans le format 9:16.
-- `web/qc.js` : contrôle qualité. Pour chaque sujet, il vérifie :
-  - qu'il est dans le cadre et assez grand ;
-  - que son visage est tourné vers la caméra ;
-  - que son visage n'est pas caché par un objet ;
-  - que son visage n'est pas recouvert par un objet (couette, sac…) ;
-  - que la caméra n'est pas à l'intérieur d'un objet ;
-  - s'il a les yeux fermés (signalé en info).
+  - `camPath(cam, KEYS, t / d)` : mouvement de caméra fluide entre des poses clés `{pos, look, fov}` (courbe + accélération douce, horizon toujours droit). À préférer aux `lerp` faits main.
+  - `orbit(cam, centre, {radius, height, from, to}, u)`, `push(cam, cible, dir, d0, d1, u)` : arc lent et travelling avant/arrière.
+  - `sway(cam, t)` : léger flottement « caméra à l'épaule » sans tremblement.
+  - `lineSide(cam, A, B)` : côté de la ligne entre deux personnages ; garder le même signe dans toute une scène (règle des 180°).
+- `web/qc.js` + `tools/render.py qc` : contrôle qualité automatique.
+  - Pour chaque sujet : dans le cadre et assez grand, visage tourné vers la caméra, visage ni caché ni recouvert, aucune partie du corps qui traverse un meuble ou un objet, yeux fermés (info).
+  - Caméra : à l'intérieur d'un objet, collée à un objet (objet coupé), horizon penché, rotation trop rapide, mouvement saccadé, personnage qui traverse l'écran trop vite.
+  - Image : scintillement (deux faces au même endroit), texture étirée, image brûlée (presque toute blanche), trop sombre, terne.
+  - Raccords entre plans consécutifs d'une même séquence : règle des 180° (deux personnages qui changent de côté), faux raccord (même cadrage deux fois de suite).
 
-  Options par plan, dans la fonction du plan :
+  Options par plan, dans la fonction du plan (pour déclarer un choix voulu) :
   - `S.qc = { focus: ['Nino'] }` : seuls ces sujets sont obligatoires dans ce plan ;
-  - `S.qc = { allow: { Nino: ['back', 'faceOut', 'hidden'] } }` : déclare un cadrage voulu (de dos, visage hors cadre, caché).
+  - `S.qc = { allow: { Nino: ['back', 'faceOut', 'hidden', 'clip'] } }` : de dos, visage hors cadre, caché, qui traverse un objet ;
+  - `S.qc = { allowCam: ['tilt', 'close', 'zfight', 'fast', 'shake'] }` : caméra penchée, très proche, scintillement, rapide, qui tremble ;
+  - `S.qc = { allowImage: ['bright', 'dark', 'flat'] }` : flash blanc, nuit noire, brouillard voulus ;
+  - `S.qc = { matchCut: true }` : même cadrage que le plan précédent voulu (transformation), `allowFlip: true` : inversion gauche/droite voulue.
+- Objets mous (couette, couverture, coussin) : `obj.userData.soft = true`, pour qu'un personnage puisse y être sans alerte.
 - Donner un nom lisible aux objets du décor (`obj.userData.label = 'couette'`) pour que le rapport soit clair.
 
 ## 4. Commandes (lancées depuis le dossier de l'histoire)
