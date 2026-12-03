@@ -36,7 +36,7 @@ function ground(scene, kind, color, size = 200, tile = 2) {
   g.rotation.x = -Math.PI / 2; g.receiveShadow = true; g.userData.label = 'sol'; scene.add(g); return g;
 }
 const pick = (a, R) => a[(R() * a.length) | 0];
-const TIME = { day: 'day', golden: 'golden', dusk: 'dusk', night: 'night', overcast: 'overcast', mystery: 'mystery', storm: 'storm', sunrise: 'sunrise', danger: 'danger', frozen: 'frozen', underwater: 'underwater', interior: 'interior' };
+const TIME = { void: 'mystery', underwater: 'underwater', day: 'day', golden: 'golden', dusk: 'dusk', night: 'night', overcast: 'overcast', mystery: 'mystery', storm: 'storm', sunrise: 'sunrise', danger: 'danger', frozen: 'frozen', underwater: 'underwater', interior: 'interior' };
 
 // ---------------------------------------------------------------- vehicles (wheels named "roue…" spin with driveAlong)
 export function makeVehicle(kind = 'car', color = '#d84a3a') {
@@ -87,7 +87,7 @@ export function makeFurniture(kind, o = {}, R = Math.random) {
 export function buildSet(S, spec = {}) {
   const scene = S.scene, R = rng((spec.seed ?? 1) * 131 + 7), plan = new Plan();
   const out = { anchors: {}, ground: () => 0, plan, objects: {}, type: spec.type };
-  const time = TIME[spec.time] || (spec.type === 'room' || spec.type === 'cave' || spec.type === 'lab' ? 'interior' : 'day');
+  const time = TIME[spec.time] || (spec.type === 'room' || spec.type === 'cave' || spec.type === 'lab' ? 'interior' : spec.type === 'underwater' ? 'underwater' : spec.type === 'void' ? 'mystery' : spec.type === 'future' ? 'dusk' : 'day');
   out.L = applyPreset(scene, time);
   const night = ['night', 'mystery', 'storm', 'danger', 'interior'].includes(time);
   const put = (obj, x, z, ry = 0) => { obj.position.set(x, out.ground(x, z), z); obj.rotation.y = ry; scene.add(obj); return obj; };
@@ -231,7 +231,7 @@ const SETS = {
   beach(ctx) {
     const { scene, R, out, put, spec } = ctx;
     ground(scene, 'sand', '#f0dca8', 260, 2).position.z = -60;
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), surface('water', { color: '#3a9ad0', tile: 4 })); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.05, 160); scene.add(sea); out.objects.mer = sea;
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), surface('water', { color: '#3a9ad0', tile: 4 })); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.05, 160); sea.userData.dynamic = true; scene.add(sea); out.objects.mer = sea;
     (ctx.S.ticks = ctx.S.ticks || []).push(t => { sea.material.map && (sea.material.map.offset.set(t * 0.01, t * 0.02)); sea.position.y = 0.05 + Math.sin(t * 0.8) * 0.04; });
     for (let i = 0; i < (spec.palms ?? 7); i++) {
       const g = new THREE.Group(); const h = 5 + R() * 2; for (let k = 0; k < 6; k++) { const s = bx(0.5, h / 6, 0.5, WOOD('#a07a4a'), 0.02); s.position.set(k * 0.1, h / 12 + k * h / 6, 0); g.add(s); }
@@ -266,7 +266,7 @@ const SETS = {
     const { scene, R, out, put } = ctx;
     ground(scene, 'grass', '#8ad87a', 220, 2);
     for (let i = 0; i < 14; i++) { const g = new THREE.Group(); const h = 3 + R() * 6; const st = bx(0.8 + h * 0.08, h, 0.8 + h * 0.08, mat('#f4ecd8'), 0.03); st.position.y = h / 2; g.add(st); const cap = new THREE.Mesh(new THREE.SphereGeometry(1.5 + h * 0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(pick(['#e04a7a', '#7a4ae0', '#40c0e0', '#f0a030'], R))); cap.position.y = h; cap.castShadow = true; g.add(cap); put(g, (R() - 0.5) * 60, -8 - R() * 40, 0); }
-    for (let i = 0; i < 5; i++) { const g = new THREE.Group(); const rk = bx(6, 2.5, 5, surface('stone', { color: '#8a7a6a', tile: 1.2 })); g.add(rk); const top = bx(6.2, 0.5, 5.2, surface('grass', { color: '#7ad85a', tile: 1 })); top.position.y = 1.4; g.add(top); g.position.set((R() - 0.5) * 70, 12 + R() * 14, -30 - R() * 40); scene.add(g); const by = g.position.y; (ctx.S.ticks = ctx.S.ticks || []).push(t => { g.position.y = by + Math.sin(t * 0.6 + i) * 0.4; }); }
+    for (let i = 0; i < 5; i++) { const g = new THREE.Group(); const rk = bx(6, 2.5, 5, surface('stone', { color: '#8a7a6a', tile: 1.2 })); g.add(rk); const top = bx(6.2, 0.5, 5.2, surface('grass', { color: '#7ad85a', tile: 1 })); top.position.y = 1.4; g.add(top); g.position.set((R() - 0.5) * 70, 12 + R() * 14, -30 - R() * 40); g.userData.dynamic = true; scene.add(g); const by = g.position.y; (ctx.S.ticks = ctx.S.ticks || []).push(t => { g.position.y = by + Math.sin(t * 0.6 + i) * 0.4; }); }
     out.anchors.center = V(0, 0, 0); out.anchors.glade = V(0, 0, -4);
   },
   miniature(ctx) {
@@ -278,5 +278,30 @@ const SETS = {
     const pencil = bx(1.4, 1.4, 30, mat('#f2c14e')); pencil.position.set(4, 0.7, -6); pencil.rotation.y = 0.5; scene.add(pencil);
     out.anchors.center = V(0, 0, 0); out.anchors.book = V(-14, 3, -18);
   },
+};
+SETS.underwater = (ctx) => {
+  const { scene, R, out, spec } = ctx;
+  ground(scene, 'sand', '#d8c89a', 200, 2);
+  for (let i = 0; i < 60; i++) { const h = 1 + R() * 4, g = new THREE.Group(); for (let k = 0; k < 4; k++) { const b = bx(0.18, h / 4, 0.18, mat(pick(['#2a8a5a', '#3aa86a', '#5ac07a'], R)), 0); b.position.set(Math.sin(k) * 0.1, h / 8 + k * h / 4, 0); g.add(b); } g.position.set((R() - 0.5) * 60, 0, -R() * 50 + 8); g.userData.foliage = true; scene.add(g); }
+  for (let i = 0; i < 14; i++) { const c = bx(0.6 + R() * 1.4, 0.5 + R(), 0.6 + R() * 1.4, mat(pick(['#e86a7a', '#f0a04a', '#a05ae0', '#f4e0a0'], R))); c.position.set((R() - 0.5) * 40, 0.4, -R() * 30); scene.add(c); }
+  const caust = new THREE.PointLight('#9ff0ff', 20, 40, 1.2); caust.position.set(0, 18, 0); scene.add(caust);
+  (ctx.S.ticks = ctx.S.ticks || []).push(t => { caust.position.x = Math.sin(t * 0.7) * 6; caust.intensity = 18 + Math.sin(t * 2.3) * 4; });
+  out.anchors.center = V(0, 0, 0); out.anchors.reef = V(0, 0, -10); out.swim = true;
+};
+SETS.void = (ctx) => { // a parallel dimension: dark violet space, floating blocks, glowing grid
+  const { scene, R, out } = ctx;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#1a0a2a', { emissive: '#2a0a4a', emissiveIntensity: 0.4 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
+  const grid = new THREE.GridHelper(200, 100, '#b06aff', '#5a2a8a'); grid.position.y = 0.02; grid.userData.qcIgnore = true; scene.add(grid);
+  for (let i = 0; i < 40; i++) { const b = bx(1 + R() * 3, 1 + R() * 3, 1 + R() * 3, mat(pick(['#3a1a5a', '#5a2a8a', '#2a3a7a'], R), { emissive: '#3a0a6a', emissiveIntensity: 0.3 })); const y = 3 + R() * 20; b.position.set((R() - 0.5) * 80, y, -10 - R() * 60); b.userData.dynamic = true; scene.add(b); const by = y; (ctx.S.ticks = ctx.S.ticks || []).push(t => { b.position.y = by + Math.sin(t * 0.5 + i) * 0.6; b.rotation.y = t * 0.1 + i; }); }
+  out.anchors.center = V(0, 0, 0);
+};
+SETS.future = (ctx) => { // futuristic city: towers with neon bands, flying cars
+  const { scene, R, plan, out, put } = ctx;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), surface('metal', { color: '#5a6270', tile: 3 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; fl.userData.noDress = true; scene.add(fl);
+  plan.keep(0, 0, 10, 200);
+  for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, z = -60 + Math.floor(i / 2) * 10, h = 12 + R() * 40, w = 5 + R() * 4; const tw = bx(w, h, w, mat(pick(['#2a3040', '#3a4458', '#1e2430'], R))); tw.position.set(side * (9 + w / 2 + R() * 6), h / 2, z); scene.add(tw);
+    for (let k = 1; k < h / 4; k++) { const band = bx(w + 0.05, 0.2, w + 0.05, mat(pick(['#2ad8ff', '#ff3ad8', '#7aff5a'], R), { emissive: '#ffffff', emissiveIntensity: 0.0 }), 0); band.material = new THREE.MeshBasicMaterial({ color: pick(['#2ad8ff', '#ff3ad8', '#9aff6a'], R) }); band.position.set(tw.position.x, k * 4, z); scene.add(band); } }
+  for (let i = 0; i < 6; i++) { const c = makeVehicle('car', pick(['#e0e4ea', '#2ad8ff', '#ff3ad8'], R)); c.traverse(m => { if (m.name === 'roue') m.visible = false; }); const y = 8 + i * 3, z0 = -80 + R() * 40, sp = 8 + R() * 10, x = (R() - 0.5) * 8; c.position.set(x, y, z0); c.userData.dynamic = true; scene.add(c); (ctx.S.ticks = ctx.S.ticks || []).push(t => { c.position.z = z0 + ((t * sp) % 160); c.position.y = y + Math.sin(t + i) * 0.3; }); }
+  out.anchors.center = V(0, 0, 0); out.anchors.plaza = V(0, 0, -10);
 };
 export const SET_TYPES = Object.keys(SETS);

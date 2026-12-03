@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { SHOTS } from './shots.js';
 import { runQC, screenData, contactQC, poseSignature } from './qc.js';
 import { hero } from './helpers.js';
-import { polish } from './look.js';
+import { polish, mergeStatic } from './look.js';
 import { makeFX } from './fx.js';
 import { dress } from './dress.js';
 import { applyWind, WIND } from './life.js';
@@ -31,6 +31,7 @@ window.setupShot = (id, words) => {
   if (!S.subjects) {  // auto-declare every character found in the scene
     scene.traverse(o => { const ch = o.userData && o.userData.char; if (ch && !ch._qc && !ch.extra) { ch._qc = true; hero(S, ch.name, ch, { required: ch.hero }); } });
   }
+  if (q.get('merge') === '1' && S.storyShot && S.merge !== false) S.mergeStats = mergeStatic(S);
   if (q.get('fx') === '0') S.fx = false;
   if (q.get('fxo')) S.fx = { ...(S.fx || {}), ...JSON.parse(q.get('fxo')) };
   FX.setup(S);
@@ -43,7 +44,7 @@ window.frame = (t, d) => {
   if (S.ticks) for (const f of S.ticks) f(t, d);
   FX.render(S); return true;
 };
-window.qc = () => [...runQC(S, renderer), ...contactQC(S)]; window.qcSig = () => poseSignature(S); window.qcTimes = () => S.qcTimes || []; window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
+window.qc = () => [...runQC(S, renderer), ...contactQC(S)]; window.qcSig = () => poseSignature(S); window.qcTimes = () => S.qcTimes || []; window.sfxEvents = () => S.sfx || []; window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
 window.ready = true;
 </script>
 </body></html>

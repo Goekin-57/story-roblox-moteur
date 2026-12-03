@@ -1,3 +1,4 @@
+import { mergeGeometries } from './node_modules/three/examples/jsm/utils/BufferGeometryUtils.js';
 // Automatic finishing pass, run once after each shot is built (index.html calls polish()).
 // - textures: sharp filtering, and no stretched textures on blocks (UVs follow the real size of each face)
 // - outlines and helper meshes are excluded from the QC
@@ -85,4 +86,36 @@ export function polish(S, renderer) {
   if (S.detail !== false) stats.detail = detail(S);
   S.polishStats = stats;
   return stats;
+}
+
+// v4.1: merge the static meshes of a shot (same material = one draw call). Only for story.json shots, whose moving
+// objects are known (userData.dynamic on them or an ancestor), and only for the final render: the QC needs the real objects.
+export function mergeStatic(S) {
+  const groups = new Map(), victims = [];
+  S.scene.updateMatrixWorld(true);
+  const dynamic = o => { for (let p = o; p; p = p.parent) if (p.userData && (p.userData.dynamic || p.userData.char || p.userData.creature)) return true; return false; };
+  S.scene.traverse(m => {
+    if (!m.isMesh || m.isInstancedMesh || !m.visible || Array.isArray(m.material) || m.material.transparent || dynamic(m)) return;
+    const g = m.geometry; if (!g.attributes.position || g.morphAttributes.position) return;
+    const attrs = Object.keys(g.attributes).filter(k => ['position', 'normal', 'uv', 'color'].includes(k)).sort().join(',');
+    if (!attrs.includes('normal')) return;
+    const key = m.material.uuid + '|' + m.castShadow + m.receiveShadow + '|' + attrs + '|' + (m.material.side);
+    if (!groups.has(key)) groups.set(key, { mat: m.material, cast: m.castShadow, recv: m.receiveShadow, attrs: attrs.split(','), geos: [] });
+    let gg = g.index ? g.toNonIndexed() : g.clone();
+    for (const k of Object.keys(gg.attributes)) if (!attrs.split(',').includes(k)) gg.deleteAttribute(k);
+    gg.applyMatrix4(m.matrixWorld);
+    groups.get(key).geos.push(gg); victims.push(m);
+  });
+  let before = victims.length, after = 0;
+  for (const { mat, cast, recv, geos } of groups.values()) {
+    if (geos.length < 2) continue;
+    const merged = mergeGeometries(geos, false); if (!merged) continue;
+    const mm = new THREE.Mesh(merged, mat); mm.castShadow = cast; mm.receiveShadow = recv; mm.userData.merged = true; mm.userData.qcIgnore = true;
+    S.scene.add(mm); after++;
+  }
+  // remove only the meshes that went into a merged mesh
+  const mergedMats = new Set([...groups.values()].filter(g => g.geos.length >= 2).map(g => g.mat.uuid));
+  let removed = 0;
+  for (const m of victims) if (mergedMats.has(m.material.uuid) && !m.userData.merged) { m.visible = false; m.userData.qcIgnore = true; removed++; }
+  return { before, removed, after };
 }

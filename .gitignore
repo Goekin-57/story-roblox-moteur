@@ -8,3 +8,5 @@ render_progress.json
 previews/
 mix_cache.json
 stills/
+qc_report.txt
+*.sfx.json

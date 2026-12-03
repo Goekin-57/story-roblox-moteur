@@ -23,6 +23,8 @@ FPS = 30
 MODE = 'final' if not PREVIEW else f'preview_{W}x{H}'
 OUT = 'shots' if not PREVIEW else 'previews'
 CACHE = os.path.join('cache', MODE); WORK = os.path.join(CACHE, 'work')
+if os.path.exists('story.json') and subprocess.run([sys.executable, os.path.join(TOOLS, 'validate.py')]).returncode:
+    sys.exit('story.json invalide : corriger les erreurs ci-dessus')
 shots = json.load(open('shots.json'))
 words = json.load(open('words.json')) if os.path.exists('words.json') else []
 grade = json.load(open('grade.json')) if os.path.exists('grade.json') else {}
@@ -45,9 +47,42 @@ if os.path.exists('story.json'):
     st = json.load(open('story.json', encoding='utf-8'))
     glob_h = h(json.dumps({k: st.get(k) for k in ('seed', 'cast', 'props', 'sets')}, sort_keys=True))
     extra = files_hash(story_files) if story_files else ''
+    # real dependencies: a shot depends on the earlier shots only through the start state of what it shows
+    # (same continuity rules as story.js simulate()); editing a shot only re-renders the shots whose start state changes
+    import copy
+    state, starts = {}, []
+    for sh in st['shots']:
+        start = copy.deepcopy(state)
+        for n, v in start.items():
+            if v.get('posBySet', {}).get(sh['set']) is not None and v.get('set') != sh['set']: v['pos'] = v['posBySet'][sh['set']]
+        for n, p in (sh.get('pos') or {}).items():
+            start[n] = {**start.get(n, {}), 'set': sh['set'], 'pos': p, 'holder': None if start.get(n, {}).get('holder') else start.get(n, {}).get('holder')}
+        for n, v in start.items():
+            if v.get('holder') and start.get(v['holder'], {}).get('set') == sh['set']: v['set'] = sh['set']
+        starts.append(start); state = copy.deepcopy(start)
+        for a in sh.get('act') or []:
+            who, verb, o = a[0], a[1], (a[2] if len(a) > 2 else {})
+            s_ = state.setdefault(who, {'set': sh['set']}); s_['set'] = sh['set']
+            if verb in ('walk', 'run', 'chase') and 'to' in o: s_['pos'] = o['to']
+            if verb in ('walk', 'run') and 'path' in o: s_['pos'] = o['path'][-1]
+            if verb == 'mood': s_['mood'] = o.get('m')
+            if verb == 'wear': s_['look'] = {**s_.get('look', {}), **o.get('look', {})}
+            if verb in ('grow', 'shrink'): s_['size'] = o.get('to')
+            if verb == 'injure': s_['injuries'] = s_.get('injuries', []) + [o.get('part', 'head')]
+            if verb == 'heal': s_['injuries'] = []
+            if verb == 'transform': s_['creature'] = o.get('into')
+            if verb == 'mount': s_['mount'] = o.get('on')
+            if verb == 'dismount': s_['mount'] = None
+            if verb == 'grab': state[o['obj']] = {**state.get(o['obj'], {}), 'holder': who, 'set': sh['set']}
+            if verb == 'give': state[o['obj']] = {**state.get(o['obj'], {}), 'holder': o.get('to'), 'set': sh['set']}
+            if verb in ('drop', 'place'): state[o['obj']] = {**state.get(o['obj'], {}), 'holder': None, 'pos': o.get('to', s_.get('pos')), 'set': sh['set']}
+            if verb in ('sit', 'sleep', 'lie'): s_['rest'] = verb
+            elif verb in ('walk', 'run', 'getUp', 'chase'): s_['rest'] = None
+        for n, v in state.items():
+            if v.get('set') == sh['set'] and v.get('pos') is not None: v.setdefault('posBySet', {})[sh['set']] = v['pos']
     for i, sh in enumerate(st['shots']):
-        prev = [x for x in st['shots'][:i] if x.get('set') == sh.get('set')]  # continuity comes from these
-        per_shot[sh['id']] = h(glob_h, json.dumps(sh, sort_keys=True), json.dumps(prev, sort_keys=True), extra)
+        shown = {k: {kk: vv for kk, vv in v.items() if kk != 'posBySet'} for k, v in starts[i].items() if v.get('set') == sh['set']}
+        per_shot[sh['id']] = h(glob_h, json.dumps(sh, sort_keys=True), json.dumps(shown, sort_keys=True), extra)
 else:
     src = open(os.path.join('web', 'shots.js'), encoding='utf-8').read() if os.path.exists(os.path.join('web', 'shots.js')) else ''
     marks = [(m.group(1), m.start()) for m in re.finditer(r'^  ([A-Za-z0-9_]+)\(S\)\s*\{', src, re.M)]
@@ -89,7 +124,9 @@ for s in shots:
     fp = fingerprint(s); cached = os.path.join(CACHE, fp + '.mp4')
     ok = os.path.exists(cached) and frames_of(cached) == s['frames']
     if os.path.exists(cached) and not ok: os.remove(cached)  # broken or incomplete segment
-    if ok: link(cached, os.path.join(OUT, s['id'] + '.mp4'))
+    if ok:
+        link(cached, os.path.join(OUT, s['id'] + '.mp4'))
+        if os.path.exists(cached.replace('.mp4', '.sfx.json')): link(cached.replace('.mp4', '.sfx.json'), os.path.join(OUT, s['id'] + '.sfx.json'))
     else:
         todo.append(s)
         if os.path.lexists(os.path.join(OUT, s['id'] + '.mp4')): os.remove(os.path.join(OUT, s['id'] + '.mp4'))  # never assemble a stale shot
@@ -118,6 +155,8 @@ def watch(p, i):
                 tmp = os.path.join(WORK, sid + '.mp4')
                 if m.group(4) == 'ok' and frames_of(tmp) == st['frames']:
                     dst = os.path.join(CACHE, st['fp'] + '.mp4'); os.replace(tmp, dst); link(dst, os.path.join(OUT, sid + '.mp4'))
+                    if os.path.exists(tmp.replace('.mp4', '.sfx.json')):
+                        os.replace(tmp.replace('.mp4', '.sfx.json'), dst.replace('.mp4', '.sfx.json')); link(dst.replace('.mp4', '.sfx.json'), os.path.join(OUT, sid + '.sfx.json'))
                     st['status'] = 'fait'; st['seconds'] = int(m.group(3))
                 else:
                     st['status'] = 'échec'; st['error'] = 'rendu ou nombre d\'images incorrect (voir render_logs)'

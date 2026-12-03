@@ -30,15 +30,19 @@ def shot_at(t):
     for sid, seq, st in starts:
         if st <= t: cur = sid
     return sinfo.get(cur, {})
+# editing style by genre (story.json "genre"): how often and how hard the zooms hit, and the transitions
+GENRE = {'suspense': {'zoom': 0.05, 'gap': 6, 'minT': 0.5}, 'frisson': {'zoom': 0.08, 'gap': 5, 'minT': 0.6}, 'emotion': {'zoom': 0.0, 'gap': 99, 'minT': 1.1},
+         'humour': {'zoom': 0.09, 'gap': 3, 'minT': 0.0}, 'aventure': {'zoom': 0.07, 'gap': 4, 'minT': 0.3}}.get((story or {}).get('genre'), {})
+A = cfg.get('zoom', GENRE['zoom'] if GENRE else 0.07)
+if GENRE: cfg.setdefault('gap', GENRE['gap'])
 zooms = []
-if cfg.get('zooms', True):
+if cfg.get('zooms', True) and A > 0:
     last = -99
     for w in words:
         sh = shot_at(w['start']); ten = sh.get('tension', 0)
-        if story and not (ten >= 0.5 or sh.get('zoom')): continue
+        if story and not (ten >= GENRE.get('minT', 0.5) or sh.get('zoom')): continue
         if clean(w['w']) in kw and w['start'] - last >= cfg.get('gap', 5 if story else 3.5) and w['start'] > 2.0:
             zooms.append((round(w['start'], 3), 0.6 + 0.6 * ten if story else 1)); last = w['start']
-A = cfg.get('zoom', 0.07)
 terms = [f"{cfg.get('hookZoom', 0.12)}*max(0,1-it/1.2)*max(0,1-it/1.2)"]
 for k, (tk, amp) in enumerate(zooms):
     a = (A if k % 2 == 0 else A * 0.75) * amp

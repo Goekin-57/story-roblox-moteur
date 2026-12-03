@@ -105,7 +105,7 @@ def gpu_test(sid=None):
 
 
 def load(pg, sid):
-    pg.goto(f'http://127.0.0.1:{os.environ.get('PORT', 8788)}/index.html?w={W}&h={H}&fx={os.environ.get('FX', '1')}')
+    pg.goto(f'http://127.0.0.1:{os.environ.get('PORT', 8788)}/index.html?w={W}&h={H}&fx={os.environ.get('FX', '1')}&merge={os.environ.get('MERGE', '0')}')
     pg.wait_for_function('window.ready === true', timeout=120000)
     pg.evaluate('([id, w]) => setupShot(id, w)', [sid, words_for(sid)])
 
@@ -152,6 +152,10 @@ def video(ids):
                 pg.evaluate('([t, d]) => frame(t, d)', [i / FPS, d])
                 ff.stdin.write(jpg(pg))
             ff.stdin.close(); rc = ff.wait()
+            try:  # sound events recorded by story.js (steps, doors…), used by mix.py for synced foley
+                json.dump(pg.evaluate('typeof sfxEvents === "function" ? sfxEvents() : []'), open(out.replace('.mp4', '.sfx.json'), 'w'))
+            except Exception:
+                pass
             if rc == 0:
                 os.replace(tmp, out)
             print(sid, n, 'frames', f'{time.time()-t0:.0f}s', 'ok' if rc == 0 else 'FAIL', flush=True)
@@ -232,7 +236,14 @@ def cross_checks(order, data, opts={}):
     return out
 
 
+def validate_story():
+    if os.path.exists(os.path.join(ROOT, 'story.json')):
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'validate.py'), os.path.join(ROOT, 'story.json')], cwd=ROOT)
+        if r.returncode: sys.exit('story.json invalide : corriger les erreurs ci-dessus')
+
+
 def qc(ids, fracs=(0.1, 0.5, 0.9)):
+    validate_story()
     os.makedirs(os.path.join(ROOT, 'stills'), exist_ok=True)
     lines, n_err, n_warn = [], 0, 0
     data, allopts = {}, {}
