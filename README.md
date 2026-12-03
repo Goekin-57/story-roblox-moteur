@@ -38,6 +38,15 @@ histoire/
   - Un objet peut garder ses UV d'origine avec `obj.userData.keepUV = true` (étiquette, affiche…).
 - `web/textures.js` : bibliothèque de matières procédurales à échelle cohérente : `surface('planks', { color: '#a0703c', tile: 1.2 })`.
   Matières : wood, planks, fabric, knit, brick, stone, cobble, grass, dirt, sand, tiles, plaster, carpet, metal, paper, leaves, water. `tile` = taille d'un motif en unités du monde, identique sur toutes les faces.
+- **Moteur v3 (image)** — tout est automatique, rien à changer dans une histoire :
+  - `web/fx.js` : chaîne d'image après le rendu. Occlusion ambiante (ombres de contact dans les coins et sous les objets, estompée avant le brouillard), flou d'arrière-plan sur les plans rapprochés (mise au point automatique sur le personnage le plus central), halo sur les lumières fortes (lampes, écrans, bougies), étalonnage (contraste, tons chauds/froids, vignette légère, netteté), et éclaircissement automatique des images très sombres.
+    Le brouillard, les ciels et les voiles transparents (nuages, fumée) sont corrigés pour garder exactement le rendu v2 de chaque ambiance.
+    Réglages par plan : `S.fx = false` (rendu v2), ou `S.fx = { ao: 1, bloom: 0.3, dof: 'auto' | false | { focus: objet, aperture: 1 }, grade: { contrast, sat, warm, vignette, sharpen } }`. Préréglages : `FX_PRESETS.day / night / memory / horror` (à déplier dans `S.fx`).
+  - `web/detail.js` (appelé par `look.js`) : grain fin et taches douces sur les couleurs unies (fin de l'aspect plastique), relief tiré de la texture sur les matières `surface()`, variation à grande échelle qui cache la répétition des motifs. Panneaux, écrans, visages et photos restent nets. Désactiver : `S.detail = false` ou `obj.userData.noDetail = true`.
+  - `web/textures.js` : textures en 512 px avec une couche d'usure (taches, mouchetis, rayures et éclats sur les matières dures) ; pavés irréguliers, briques et pierres en relief, planches avec clous, herbe et terre plus variées.
+  - `web/dress.js` : habillage automatique du sol au premier image de chaque plan. Touffes d'herbe (avec quelques fleurs) sur le sol vert, petits cailloux sur les chemins de terre et le terrain, sur 90 m devant la caméra, jamais sur les haies, toits ou sols intérieurs. Désactiver : `S.dress = false` ; densités : `S.dress = { grass: 1, pebbles: 1, flowers: 1 }` ; exclure un sol : `mesh.userData.noDress = true`.
+  - Comparer avec l'ancien rendu : `FX=0` devant `render.py` (désactive la chaîne d'image).
+  - Coût : environ 2 s par image au lieu de 1 s, soit un rendu complet à peu près deux fois plus long.
 - `web/train.js` : primitives (`bx`, `cyl`, `woodMat`) et trains.
 - `web/props.js` : horloges, gares, intérieurs, accessoires.
 - `web/helpers.js` :

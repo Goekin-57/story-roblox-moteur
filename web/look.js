@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { worldUV } from './textures.js';
 import { faceList, coplanarOverlap } from './qc.js';
+import { detail } from './detail.js';
 
 const isBox = g => !!g && (g instanceof THREE.BoxGeometry || /Box/.test(g.type));
 const isPlane = g => !!g && g.type === 'PlaneGeometry';
@@ -81,6 +82,7 @@ export function polish(S, renderer) {
       }
     }
   }
+  if (S.detail !== false) stats.detail = detail(S);
   S.polishStats = stats;
   return stats;
 }

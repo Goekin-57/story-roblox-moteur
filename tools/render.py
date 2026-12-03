@@ -47,7 +47,7 @@ def open_page(p):
 
 
 def load(pg, sid):
-    pg.goto(f'http://127.0.0.1:{os.environ.get('PORT', 8788)}/index.html?w={W}&h={H}')
+    pg.goto(f'http://127.0.0.1:{os.environ.get('PORT', 8788)}/index.html?w={W}&h={H}&fx={os.environ.get('FX', '1')}')
     pg.wait_for_function('window.ready === true', timeout=120000)
     pg.evaluate('([id, w]) => setupShot(id, w)', [sid, words_for(sid)])
 

@@ -9,6 +9,8 @@ import { SHOTS } from './shots.js';
 import { runQC, screenData } from './qc.js';
 import { hero } from './helpers.js';
 import { polish } from './look.js';
+import { makeFX } from './fx.js';
+import { dress } from './dress.js';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1080), H = +(q.get('h') || 1920);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -16,6 +18,7 @@ renderer.setSize(W, H); renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
 document.body.appendChild(renderer.domElement);
+const FX = makeFX(renderer, W, H);
 let update = null, S = null;
 window.setupShot = (id, words) => {
   const scene = new THREE.Scene();
@@ -26,9 +29,16 @@ window.setupShot = (id, words) => {
   if (!S.subjects) {  // auto-declare every character found in the scene
     scene.traverse(o => { const ch = o.userData && o.userData.char; if (ch && !ch._qc) { ch._qc = true; hero(S, ch.name, ch, { required: ch.hero }); } });
   }
+  if (q.get('fx') === '0') S.fx = false;
+  if (q.get('fxo')) S.fx = { ...(S.fx || {}), ...JSON.parse(q.get('fxo')) };
+  FX.setup(S);
   return true;
 };
-window.frame = (t, d) => { update(t, d); renderer.render(S.scene, S.cam); return true; };
+window.frame = (t, d) => {
+  update(t, d);
+  if (!S._dressed) { S._dressed = true; if (S.dress !== false && q.get('dress') !== '0') { try { dress(S, renderer); } catch (e) { console.error('dress: ' + e.message); } } }
+  FX.render(S); return true;
+};
 window.qc = () => runQC(S, renderer); window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
 window.ready = true;
 </script>
