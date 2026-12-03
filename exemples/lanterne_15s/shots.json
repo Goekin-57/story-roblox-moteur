@@ -1,0 +1,58 @@
+[
+{
+"id": "q1",
+"seq": 1,
+"start": 0.0,
+"frames": 48,
+"dur": 1.6
+},
+{
+"id": "q2",
+"seq": 1,
+"start": 1.6,
+"frames": 50,
+"dur": 1.667
+},
+{
+"id": "q3",
+"seq": 1,
+"start": 3.267,
+"frames": 63,
+"dur": 2.1
+},
+{
+"id": "q4",
+"seq": 2,
+"start": 5.367,
+"frames": 67,
+"dur": 2.233
+},
+{
+"id": "q5",
+"seq": 3,
+"start": 7.6,
+"frames": 59,
+"dur": 1.967
+},
+{
+"id": "q6",
+"seq": 3,
+"start": 9.567,
+"frames": 69,
+"dur": 2.3
+},
+{
+"id": "q7",
+"seq": 4,
+"start": 11.867,
+"frames": 83,
+"dur": 2.767
+},
+{
+"id": "q8",
+"seq": 4,
+"start": 14.633,
+"frames": 88,
+"dur": 2.933
+}
+]

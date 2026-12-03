@@ -1,0 +1,9 @@
+# fichiers produits par le rendu (régénérables)
+*.wav
+*.mp3
+*.jpg
+shots/
+list.txt
+subs.ass
+montage_filter.txt
+qc_report.txt

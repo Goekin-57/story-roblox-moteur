@@ -64,8 +64,12 @@ def open_page(p):
         angle = {'Windows': 'd3d11', 'Darwin': 'metal'}.get(platform.system(), 'gl')
         args = [f'--use-angle={angle}', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-sandbox']
         headless = os.environ.get('HEADLESS', '1') != '0'
-        # full Chromium (new headless mode) keeps the graphics card; the light headless shell does not
-        b = p.chromium.launch(args=args, headless=headless, channel='chromium' if headless else None)
+        exe = os.environ.get('CHROME')  # chemin d'un Chrome/Chromium installé (si le Chromium de Playwright ne démarre pas)
+        if exe:
+            b = p.chromium.launch(args=args, headless=headless, executable_path=exe)
+        else:
+            # full Chromium (new headless mode) keeps the graphics card; the light headless shell does not
+            b = p.chromium.launch(args=args, headless=headless, channel='chromium' if headless else None)
     else:
         b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': W, 'height': H})

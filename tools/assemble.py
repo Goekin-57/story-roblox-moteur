@@ -14,8 +14,12 @@ mf = ''
 if os.environ.get('MONTAGE', '1') != '0':
     run(sys.executable, os.path.join(TOOLS, 'montage.py'))
     mf = open('montage_filter.txt').read() + ','
-fonts = os.path.join(TOOLS, 'fonts').replace('\\', '/').replace(':', '\\\\:')
-vf = f"{mf}subtitles=subs.ass:fontsdir='{fonts}',fade=t=in:st=0:d=0.3,fade=t=out:st={D - 1.8}:d=1.8"
+try:  # chemin relatif : évite le « C: » de Windows, mal lu par le filtre subtitles
+    fonts = os.path.relpath(os.path.join(TOOLS, 'fonts')).replace('\\', '/')
+except ValueError:  # autre lecteur que le dossier de l'histoire
+    fonts = os.path.join(TOOLS, 'fonts').replace('\\', '/').replace(':', '\\:')
+FADE = float(os.environ.get('FADE', 1.8))  # durée du fondu final (s)
+vf = f"{mf}subtitles=subs.ass:fontsdir='{fonts}',fade=t=in:st=0:d=0.3,fade=t=out:st={D - FADE}:d={FADE}"
 run('ffmpeg', '-v', 'error', '-y', '-i', 'joined.mp4', '-i', 'mix.wav', '-vf', vf, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18',
     '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-t', str(D), '-movflags', '+faststart', out + '.part.mp4')
 os.replace(out + '.part.mp4', out + '.mp4')
