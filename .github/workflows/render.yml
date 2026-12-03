@@ -1,0 +1,54 @@
+# Optional cloud render on GitHub (launched by hand only: Actions tab > "Rendu vidéo" > Run workflow).
+# No secret is used or stored. Minutes count against the account's free Actions quota (private repo):
+# a 90 s video is roughly 60-90 min of CPU here; nothing runs automatically, nothing is paid automatically.
+name: Rendu vidéo
+on:
+  workflow_dispatch:
+    inputs:
+      story: { description: "Dossier de l'histoire (ex. exemples/demo_v4)", required: true, default: exemples/demo_v4 }
+      mode: { description: "preview (540x960) ou final (1080x1920)", required: true, default: preview, type: choice, options: [preview, final] }
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Outils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          (cd web && npm i three@0.187.0 --no-audit --no-fund --silent)
+          pip install -q playwright numpy scipy pillow
+          python -m playwright install --with-deps chromium > /dev/null
+      - name: Cache des plans déjà rendus
+        uses: actions/cache@v4
+        with:
+          path: ${{ inputs.story }}/cache
+          key: plans-${{ inputs.story }}-${{ inputs.mode }}-${{ github.sha }}
+          restore-keys: plans-${{ inputs.story }}-${{ inputs.mode }}-
+      - name: Rendu
+        working-directory: ${{ inputs.story }}
+        run: |
+          [ -f story.json ] && [ -f words.json ] && python ../../tools/plan.py || true
+          if [ "${{ inputs.mode }}" = "preview" ]; then export PREVIEW=1; fi
+          python ../../tools/render_all.py
+      - name: Montage (si la narration est dans le dépôt)
+        if: inputs.mode == 'final'
+        working-directory: ${{ inputs.story }}
+        run: |
+          if [ -f voice.wav ] && [ -f story.json ]; then python ../../tools/mix.py; fi
+          if [ -f mix.wav ]; then python ../../tools/subs.py && python ../../tools/assemble.py video; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendu-${{ inputs.mode }}
+          retention-days: 7
+          path: |
+            ${{ inputs.story }}/video.mp4
+            ${{ inputs.story }}/shots/*.mp4
+            ${{ inputs.story }}/previews/*.mp4
+            ${{ inputs.story }}/render_progress.json
+            ${{ inputs.story }}/render_logs/
+          if-no-files-found: ignore

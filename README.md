@@ -2,6 +2,32 @@
 
 Le moteur fait le rendu 3D (three.js dans un Chromium sans écran), un MP4 par plan, puis le montage avec ffmpeg. Il comprend un contrôle qualité automatique des incohérences visuelles. Le skill `video-histoire-3d-tiktok` décrit le déroulé complet et les règles client. Ce fichier explique comment remettre le moteur en route.
 
+## 0. V4 : une histoire = un fichier `story.json` (à lire en premier)
+Plus besoin de programmer chaque vidéo : on décrit l'histoire, le moteur construit les plans.
+```
+histoire/ story.json  voice.wav  words.json  keywords.txt        (rien d'autre : web/ est facultatif)
+python ~/moteur/tools/plan.py --narration   # narration.txt à envoyer à ElevenLabs (lignes des plans + "tone")
+python ~/moteur/tools/plan.py               # shots.json : durées des plans calées sur la narration (alignement whisper)
+RW=540 RH=960 python ~/moteur/tools/render.py qc    # contrôle qualité + stills
+PREVIEW=1 python ~/moteur/tools/render_all.py       # aperçu 540x960 (cache séparé)
+python ~/moteur/tools/render_all.py 580             # rendu final, à relancer jusqu'à ALLDONE (reprise et cache automatiques)
+python ~/moteur/tools/mix.py && python ~/moteur/tools/subs.py && python ~/moteur/tools/assemble.py nom
+```
+- Format : en tête de `web/story.js` (cast, props, sets, shots avec `line`, `pos`, `face`, `act`, `cam`, `fx`, `overlay`, `sfx`, `tension`, `transition`). Exemple complet : `exemples/demo_v4/story.json`.
+- Registre (identifiants simples) :
+  - décors `buildSet` (`web/world.js`) : town, village, forest, room (bedroom, living, kitchen, classroom, shop, lab), castle, beach, mountain, cave, lab, fantasy, miniature. Génération par `seed`, plan de placement anti-chevauchement (aucun meuble devant une porte, aucun arbre dans une maison). Ancres : `door0…`, `center`, `door`, `window`, `bed`, `desk`… ; objets animables : `porte`, `couvercle`, `tiroir`, `passage_secret`, véhicules (`makeVehicle` : car, bus, cart, boat, bike).
+  - créatures `makeCreature` (`web/creatures.js`) : dog, cat, wolf, fox, rabbit, bear, horse, deer, cow, pig, bird, owl, fish, shark, whale, dragon, monster, giant ; actions sit, lie, sleep, jump, fly, swim, attack, roar, bark, eat ; humeurs happy, sad, scared, angry ; `lookAt` ; marche par distance (pattes qui ne glissent pas) ; `size` garde les pieds au sol.
+  - verbes d'action : walk, run, follow, jump, climb, sit, sleep, fall, getUp, crouch, hide, kneel, push, pull, carry, hold, hug, gesture, mood (transition douce), look, say, grab, give, drop, place, open, close, drive, fly, swim, attack, roar, bark, eat.
+  - caméras `camShot` (`helpers.js`) : aerial, pan, macro, track, low, pov, reveal, follow, ots, wide, closeup, orbit ; `tension` 0 à 1 = poussée lente et léger flottement.
+  - overlays (`subs.py`, champ `overlay` d'un plan) : counter, money, year, message, alert, panel, power.
+- Continuité : position, humeur et objets tenus en fin de plan = début du plan suivant dans le même décor (calculé sans rendu).
+- Code spécifique seulement pour une scène vraiment nouvelle : `"code": "nomFonction"` (dans `web/custom.js` de l'histoire). Ce qui est réutilisable va ensuite dans le moteur.
+- Montage : rythme lu dans `story.json` (zooms seulement si `tension` ≥ 0,5, flash seulement si `"transition": "flash"`, passage au noir aux changements de lieu). Accroche : `"hook"`.
+- Son (`tools/mix.py`, section `audio` + `sfx`/`silence` par plan) : musique enchaînée et plus présente quand la tension monte, silences dramatiques, ambiances par décor sur leur piste, bruitages calés et spatialisés, cache indépendant des corrections d'image. Le script rappelle les droits : sur l'offre gratuite ElevenLabs, pas d'usage commercial et mention « elevenlabs.io » (« Eleven Music » pour la musique).
+- Rendu : cache par empreinte (moteur, histoire, plan et plans précédents du même décor, timing, résolution, options) ; seuls les plans touchés sont refaits ; segments vérifiés par ffprobe avant réutilisation (`VERIFY=full` pour tout décoder) ; aperçu et final séparés ; arrêt propre et reprise ; suivi dans `render_progress.json` et `render_logs/`. GitHub Actions facultatif : `.github/workflows/render.yml` (lancement manuel uniquement, sans secret).
+- Contrôle qualité V4 : en plus des contrôles existants, pieds au sol (flotte / enfoncé), objet tenu resté dans la main, personnage principal figé, téléportation entre deux images, échantillons supplémentaires aux moments clés des actions ; au montage : décodage complet, silences anormaux, sonie (cible -14 LUFS), narration couverte par la vidéo.
+- Remotion évalué : non intégré. Il ajouterait une seconde chaîne de rendu (React + Chromium, environ 3 000 images de plus par vidéo) pour des incrustations que les overlays ASS font déjà dans la même passe ffmpeg, sans coût de rendu.
+
 ## 1. Installation (session vide)
 ```bash
 # Le code complet du moteur est sur GitHub (dépôt privé de Clément) :
@@ -104,7 +130,7 @@ histoire/
 ```bash
 RW=360 RH=640 python3 ~/moteur/tools/render.py qc          # rapport qc_report.txt + stills/ (3 images par plan)
 python3 ~/moteur/tools/grid.py grille.jpg p1 p2 p3 …       # planche des stills à relire
-timeout 580 bash ~/moteur/tools/resume.sh                  # rendu 1080x1920, à relancer jusqu'à ALLDONE
+timeout 590 bash ~/moteur/tools/resume.sh                  # rendu 1080x1920 avec cache, à relancer jusqu'à ALLDONE
 python3 ~/moteur/tools/subs.py                             # subs.ass depuis words.json
 bash ~/moteur/tools/assemble.sh nom_video                  # montage + vérifications (format, noir, volume, planche)
 ```

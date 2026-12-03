@@ -1,0 +1,102 @@
+"""v4: sound mix of a story.json, with a cache (the mix is redone only when its own inputs change, never after a
+purely visual fix). Run from the story folder after plan.py:  python mix.py   -> mix.wav (48 kHz stereo)
+story.json "audio" (all optional; files are looked up in the story folder, then in the engine's sons/):
+  "music": [ { "file": "musique.mp3", "from": "s01", "to": "s20", "gain": -17 } ]   several pieces cross-fade (emotion changes)
+  "amb":   { "rue": { "file": "ville_circulation.mp3", "gain": -24 } }              one loop per set, on its own track
+  per shot: "sfx": [ ["porte_bois.mp3", 0.2, -6, -0.4] ]   file, time (fraction of the shot), gain dB, pan -1..1
+            "silence": true   music fades out on this shot (dramatic silence); "tension": 0..1 lifts the music a little
+Rules kept from the skill: ambiences ~15 dB under the voice and 7 dB more while it speaks, high frequencies softened,
+music ducked under the voice, fades of 1-2 s, final peak at -1.2 dB."""
+import hashlib, json, os, subprocess, sys
+import numpy as np
+from scipy.signal import butter, sosfilt
+
+SR = 48000
+TOOLS = os.path.dirname(os.path.abspath(__file__)); SONS = os.path.join(os.path.dirname(TOOLS), 'sons')
+story = json.load(open('story.json', encoding='utf-8')); shots = json.load(open('shots.json'))
+A = story.get('audio', {}); byid = {s['id']: s for s in shots}; sinfo = {s['id']: s for s in story['shots']}
+D = shots[-1]['start'] + shots[-1]['dur']
+def find(f):
+    for p in (f, os.path.join('sons', f), os.path.join(SONS, f), os.path.join(SONS, f + '.mp3')):
+        if os.path.exists(p): return p
+    raise SystemExit(f'son introuvable : {f}')
+# ---- cache: only audio inputs and timings
+used = ['voice.wav'] + [find(m['file']) for m in A.get('music', [])] + [find(a['file']) for a in A.get('amb', {}).values()] + \
+       [find(x[0]) for sh in story['shots'] for x in sh.get('sfx', [])]
+key = hashlib.sha256(json.dumps([A, [(s['id'], s['start'], s['dur']) for s in shots], [(sh['id'], sh.get('sfx'), sh.get('silence'), sh.get('tension'), sh.get('set')) for sh in story['shots']],
+                                 [(p, os.path.getsize(p)) for p in used]], sort_keys=True).encode()).hexdigest()[:20]
+if os.path.exists('mix.wav') and os.path.exists('mix_cache.json') and json.load(open('mix_cache.json')).get('key') == key and '--force' not in sys.argv:
+    print('mix.wav à jour (cache)'); sys.exit(0)
+
+def load(path):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
+    return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
+db = lambda g: 10 ** (g / 20)
+N = int((D + 0.5) * SR)
+def place(track, x, at, gain=0.0, pan=0.0):
+    a = int(at * SR); x = x[:max(0, N - a)] * db(gain)
+    if pan: x = x * np.array([min(1, 1 - pan), min(1, 1 + pan)], np.float32)
+    track[a:a + len(x)] += x
+def fade(x, fi=1.0, fo=1.5):
+    n = len(x); e = np.ones(n, np.float32)
+    a, b = min(n, int(fi * SR)), min(n, int(fo * SR))
+    if a: e[:a] = np.linspace(0, 1, a)
+    if b: e[n - b:] = np.minimum(e[n - b:], np.linspace(1, 0, b))
+    return x * e[:, None]
+def env(x, win=0.25):  # smoothed loudness envelope (0..1) of a track
+    m = np.abs(x).mean(1); k = int(win * SR); c = np.convolve(m, np.ones(k) / k, 'same')
+    return np.clip(c / (c.max() + 1e-9) * 4, 0, 1)
+t0 = lambda sid: byid[sid]['start']; t1 = lambda sid: byid[sid]['start'] + byid[sid]['dur']
+
+voice = np.zeros((N, 2), np.float32); v = load('voice.wav'); voice[:min(N, len(v))] = v[:N]
+speak = env(voice)
+# ---- music: pieces, cross-faded; tension lifts it, "silence" shots fade it out
+music = np.zeros((N, 2), np.float32)
+for m in A.get('music', []):
+    x = load(find(m['file'])); a = t0(m.get('from', shots[0]['id'])); b = t1(m.get('to', shots[-1]['id']))
+    x = np.tile(x, (int(np.ceil((b - a) * SR / len(x))) + 1, 1))[:int((b - a) * SR)]
+    place(music, fade(x, m.get('fadeIn', 1.5), m.get('fadeOut', 2.0)), a, m.get('gain', -17))
+gainc = np.ones(N, np.float32)
+for sh in story['shots']:
+    if sh['id'] not in byid: continue
+    a, b = int(t0(sh['id']) * SR), int(t1(sh['id']) * SR)
+    if sh.get('silence'): gainc[a:b] = 0.0
+    elif sh.get('tension'): gainc[a:b] = db(3 * sh['tension'])
+k = int(0.8 * SR); gainc = np.convolve(gainc, np.ones(k) / k, 'same')
+music *= (gainc * (1 - 0.5 * speak))[:, None]  # ducked ~6 dB under the voice
+# ---- ambiences: one loop per set, low-passed, under the voice
+amb = np.zeros((N, 2), np.float32); lp = butter(4, 3500, 'low', fs=SR, output='sos')
+for setname, a_ in A.get('amb', {}).items():
+    ids = [s['id'] for s in story['shots'] if s.get('set') == setname and s['id'] in byid]
+    if not ids: continue
+    runs, cur = [], [ids[0]]  # consecutive shots of the set = one stretch
+    order = [s['id'] for s in shots]
+    for x in ids[1:]:
+        if order.index(x) == order.index(cur[-1]) + 1: cur.append(x)
+        else: runs.append(cur); cur = [x]
+    runs.append(cur)
+    src = sosfilt(lp, load(find(a_['file'])), axis=0).astype(np.float32)
+    for r in runs:
+        a, b = t0(r[0]), t1(r[-1]); n = int((b - a) * SR)
+        x = np.tile(src, (n // len(src) + 2, 1))[:n]
+        place(amb, fade(x, 1.2, 1.2), a, a_.get('gain', -24), a_.get('pan', 0))
+amb *= (1 - (1 - db(-7)) * speak)[:, None]
+# ---- sound effects, placed on the image (fraction of the shot), with pan
+sfx = np.zeros((N, 2), np.float32)
+for sh in story['shots']:
+    for e in sh.get('sfx', []):
+        f, at = e[0], e[1] if len(e) > 1 else 0; g = e[2] if len(e) > 2 else -6; pan = e[3] if len(e) > 3 else 0
+        place(sfx, fade(load(find(f)), 0.02, 0.15), t0(sh['id']) + at * byid[sh['id']]['dur'], g, pan)
+mix = voice + music + amb + sfx
+peak = np.abs(mix).max() + 1e-9; mix *= db(-1.2) / peak
+import wave
+with wave.open('mix.wav', 'wb') as w:
+    w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(mix, -1, 1) * 32767).astype('<i2').tobytes())
+json.dump({'key': key}, open('mix_cache.json', 'w'))
+# rights: files generated with ElevenLabs on a free plan can't be used commercially and need attribution
+readme = open(os.path.join(SONS, 'README.md'), encoding='utf-8').read() if os.path.exists(os.path.join(SONS, 'README.md')) else ''
+eleven = sorted({os.path.basename(p) for p in used[1:] if os.path.basename(p) in readme})
+print(f"mix.wav : {D:.1f} s, voix + {len(A.get('music', []))} musique(s) + {len(A.get('amb', {}))} ambiance(s) + {sum(len(s.get('sfx', [])) for s in story['shots'])} bruitage(s)")
+if eleven or os.path.exists('voice.wav'):
+    print('DROITS : voix et sons ElevenLabs (' + (', '.join(eleven) or 'voix') + ') : offre gratuite = pas d\'usage commercial, mention '
+          '« elevenlabs.io » dans le titre (« Eleven Music » pour la musique). Usage commercial = offre payante au moment de la génération.')

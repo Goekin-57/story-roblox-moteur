@@ -20,16 +20,28 @@ for s in shots:
     starts.append((s['id'], s.get('seq'), s.get('start', t)))
     t = s.get('start', t) + s['dur'] if 'start' not in s else s['start'] + s['dur']
 
+# v4: with a story.json the rhythm follows the story: zooms only in tense shots (tension >= 0.5 or "zoom": true),
+# stronger when the tension is high; flashes only where a shot asks ("transition": "flash"); dips at a change of place
+# (or "transition": "dip"), never with "transition": "cut". Without story.json: v3 behaviour.
+story = json.load(open('story.json', encoding='utf-8')) if os.path.exists('story.json') else None
+sinfo = {sh['id']: sh for sh in (story or {}).get('shots', [])}
+def shot_at(t):
+    cur = None
+    for sid, seq, st in starts:
+        if st <= t: cur = sid
+    return sinfo.get(cur, {})
 zooms = []
 if cfg.get('zooms', True):
     last = -99
     for w in words:
-        if clean(w['w']) in kw and w['start'] - last >= cfg.get('gap', 3.5) and w['start'] > 2.0:
-            zooms.append(round(w['start'], 3)); last = w['start']
+        sh = shot_at(w['start']); ten = sh.get('tension', 0)
+        if story and not (ten >= 0.5 or sh.get('zoom')): continue
+        if clean(w['w']) in kw and w['start'] - last >= cfg.get('gap', 5 if story else 3.5) and w['start'] > 2.0:
+            zooms.append((round(w['start'], 3), 0.6 + 0.6 * ten if story else 1)); last = w['start']
 A = cfg.get('zoom', 0.07)
 terms = [f"{cfg.get('hookZoom', 0.12)}*max(0,1-it/1.2)*max(0,1-it/1.2)"]
-for k, tk in enumerate(zooms):
-    a = A if k % 2 == 0 else A * 0.75
+for k, (tk, amp) in enumerate(zooms):
+    a = (A if k % 2 == 0 else A * 0.75) * amp
     terms.append(f"{a}*if(between(it,{tk},{tk + 1.8}),if(lt(it-{tk},0.08),(it-{tk})/0.08,exp(-(it-{tk}-0.08)/0.45)),0)")
 Z = '1+' + '+'.join(terms)
 chain = [f"zoompan=z='{Z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30"]
@@ -38,14 +50,15 @@ dips = []
 if cfg.get('dips', True):
     prev = None
     for sid, seq, st in starts:
-        if prev is not None and seq is not None and seq != prev and st > 1:
+        tr = sinfo.get(sid, {}).get('transition')
+        if (prev is not None and seq is not None and seq != prev and st > 1 and tr != 'cut') or tr == 'dip':
             dips.append(round(st, 3))
         prev = seq
-flashes = [round(st, 3) for sid, seq, st in starts if sid in cfg.get('flash', [])]
+flashes = [round(st, 3) for sid, seq, st in starts if sid in cfg.get('flash', []) or sinfo.get(sid, {}).get('transition') == 'flash']
 b = []
 for td in dips: b.append(f"-0.85*max(0,1-abs(t-{td})/0.16)")
 for tf in flashes: b.append(f"0.75*if(between(t,{tf},{tf + 0.5}),exp(-(t-{tf})/0.12),0)")
 if b:
     chain.append(f"eq=brightness='{'+'.join(b)}':eval=frame")
 open('montage_filter.txt', 'w').write(','.join(chain))
-print(f"montage : {len(zooms)} zooms, {len(dips)} transitions, {len(flashes)} flashs")
+print(f"montage{' (rythme de story.json)' if story else ''} : {len(zooms)} zooms, {len(dips)} transitions, {len(flashes)} flashs")

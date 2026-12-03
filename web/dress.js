@@ -45,13 +45,14 @@ export function dress(S, renderer) {
   scene.traverse(o => {
     if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.visible) return;
     let ok = false, kind = 0;
-    if (o.isMesh && !o.isInstancedMesh && !o.userData.qcIgnore && !o.userData.noDress && !inChar(o)) {
+    if (o.isMesh && !o.isInstancedMesh && !o.userData.qcIgnore && !inChar(o)) {
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (m && !m.transparent && (m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial)) {
         box.setFromObject(o).getSize(sz);
         const tk = m.map && m.map.userData ? m.map.userData.kind : null;
         const flat = sz.x >= 4 && sz.z >= 4 && sz.y < 2;
-        if (m.vertexColors && sz.x > 20) { ok = true; kind = 3; }               // terrain: grass + pebbles
+        if (o.userData.noDress) { ok = true; kind = 0; }                       // roads, pitches: block the dressing below
+        else if (m.vertexColors && sz.x > 20) { ok = true; kind = 3; }               // terrain: grass + pebbles
         else if (flat && (!m.map || tk === 'grass')) { ok = true; kind = 1; }  // flat ground, grass if green
         else if (flat && (tk === 'dirt' || tk === 'sand')) { ok = true; kind = 2; } // paths: pebbles
         else if (flat) { ok = true; kind = 0; }                                // other ground: blocks, no dressing

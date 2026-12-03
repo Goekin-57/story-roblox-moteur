@@ -222,3 +222,47 @@ export function runQC(S, renderer) {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- v4 checks: contacts, held objects, pose signatures
+const _rc = new THREE.Raycaster(), _down = new THREE.Vector3(0, -1, 0), _pp = new THREE.Vector3(), _hp = new THREE.Vector3();
+const AIR = ['jump', 'fly', 'swim', 'sleep', 'lie', 'climb', 'fall', 'getUp', 'sit'];
+export function contactQC(S) {
+  const out = [], allow = (S.qc && S.qc.allow) || {};
+  const ground = [];
+  S.scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && visibleInTree(o) && !isIgnorable(o) && !o.userData.char && !inCharacter(o)) ground.push(o); });
+  _rc.far = 60;
+  S.scene.traverse(o => {
+    const ch = o.userData && (o.userData.char || o.userData.creature); if (!ch || !visibleInTree(o)) return;
+    const name = ch.name || o.name || o.userData.label || 'personnage';
+    if ((allow[name] || []).includes('air') || AIR.includes(ch._act) || ch.D?.swim) return;
+    o.getWorldPosition(_pp);
+    // ray from knee height: a roof, an awning or a tree above the character must not count as ground
+    _rc.set(_pp.clone().add(new THREE.Vector3(0, 0.7, 0)), _down);
+    const hit = _rc.intersectObjects(ground, false)[0];
+    if (!hit) return;
+    const gap = _pp.y - hit.point.y;
+    if (gap > 0.3) out.push({ level: 'ALERTE', what: `${name} flotte au-dessus du sol (${gap.toFixed(2)})` });
+    else if (gap < -0.3) out.push({ level: 'ALERTE', what: `${name} est enfoncé dans « ${label(hit.object)} » (${(-gap).toFixed(2)})` });
+  });
+  // objects held by a hand must stay in the hand
+  S.scene.traverse(o => {
+    const by = o.userData && o.userData.heldBy; if (!by || !by.hand) return;
+    o.getWorldPosition(_pp); by.hand(o.userData.heldSide || 'R').getWorldPosition(_hp);
+    if (_pp.distanceTo(_hp) > 0.6) out.push({ level: 'ALERTE', what: `« ${o.userData.label || o.name || 'objet'} » n'est plus dans la main de ${by.name}` });
+  });
+  return out;
+}
+function inCharacter(o) { for (let p = o; p; p = p.parent) if (p.userData && (p.userData.char || p.userData.creature)) return true; return false; }
+// compact signature of every character (position + joints), to find frozen characters and teleports between samples
+export function poseSignature(S) {
+  const sig = {};
+  S.scene.traverse(o => {
+    const ch = o.userData && (o.userData.char || o.userData.creature); if (!ch || ch.extra) return;
+    const name = ch.name || o.userData.label || o.name;
+    o.getWorldPosition(_pp);
+    const j = [];
+    o.traverse(c => { if (c.isGroup) j.push(+c.rotation.x.toFixed(3), +c.rotation.y.toFixed(3), +c.rotation.z.toFixed(3)); });
+    sig[name] = { p: [+_pp.x.toFixed(3), +_pp.y.toFixed(3), +_pp.z.toFixed(3)], j: j.join(','), hero: !!ch.hero };
+  });
+  return sig;
+}

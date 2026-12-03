@@ -1,0 +1,369 @@
+{
+ "title": "Démo moteur V4",
+ "seed": 4,
+ "cast": {
+  "lina": {
+   "look": {
+    "hairStyle": "ponytail",
+    "top": "hoodie",
+    "shirt": "#2fc4b2",
+    "pants": "#2b2f4a"
+   },
+   "hero": true
+  },
+  "tom": {
+   "look": {
+    "hairStyle": "short",
+    "top": "jacket",
+    "jacket": "#3a4a6a",
+    "shirt": "#e8e8e8",
+    "beard": true,
+    "skin": "#e2a878"
+   }
+  },
+  "rex": {
+   "creature": "dog",
+   "color": "#c98a4a"
+  }
+ },
+ "props": {
+  "cle": {
+   "type": "key"
+  }
+ },
+ "sets": {
+  "rue": {
+   "type": "town",
+   "time": "golden",
+   "seed": 3,
+   "crowd": 8,
+   "life": {
+    "leaves": 0.8
+   }
+  },
+  "salon": {
+   "type": "room",
+   "kind": "living",
+   "time": "night",
+   "seed": 2
+  }
+ },
+ "shots": [
+  {
+   "id": "s01",
+   "set": "rue",
+   "line": "Cette famille avait trouvé une magnifique maison",
+   "pos": {
+    "lina": [
+     -1,
+     6
+    ],
+    "tom": [
+     1,
+     6.5
+    ],
+    "rex": [
+     0.2,
+     7.5
+    ]
+   },
+   "act": [
+    [
+     "lina",
+     "walk",
+     {
+      "to": [
+       -1,
+       0
+      ]
+     }
+    ],
+    [
+     "tom",
+     "walk",
+     {
+      "to": [
+       1,
+       0.5
+      ]
+     }
+    ],
+    [
+     "rex",
+     "follow",
+     {
+      "who": "lina"
+     }
+    ],
+    [
+     "lina",
+     "mood",
+     {
+      "m": "happy"
+     }
+    ]
+   ],
+   "cam": [
+    "aerial",
+    {
+     "target": "lina",
+     "height": 12,
+     "dist": 14,
+     "yaw": 3.6
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "set": "rue",
+   "line": "pour seulement un euro.",
+   "pos": {
+    "cle": [
+     1.3,
+     1.1,
+     0.5
+    ]
+   },
+   "face": {
+    "lina": "tom",
+    "tom": "lina"
+   },
+   "act": [
+    [
+     "tom",
+     "give",
+     {
+      "obj": "cle",
+      "to": "lina",
+      "at": [
+       0.25,
+       0.6
+      ]
+     }
+    ],
+    [
+     "tom",
+     "mood",
+     {
+      "m": "smile"
+     }
+    ],
+    [
+     "lina",
+     "mood",
+     {
+      "m": "amazed",
+      "at": 0.6
+     }
+    ],
+    [
+     "lina",
+     "look",
+     {
+      "at": "cle"
+     }
+    ],
+    [
+     "rex",
+     "action",
+     {
+      "name": "sit",
+      "at": [
+       0,
+       0.3
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "ots",
+    {
+     "target": "lina",
+     "target2": "tom",
+     "tension": 0.2
+    }
+   ],
+   "qc": {
+    "allow": {
+     "lina": [
+      "back"
+     ]
+    },
+    "allowFlip": true
+   },
+   "overlay": {
+    "type": "money",
+    "from": 250000,
+    "to": 1,
+    "at": [
+     0.05,
+     0.9
+    ]
+   }
+  },
+  {
+   "id": "s03",
+   "set": "rue",
+   "line": "Mais lorsqu'elle voulut quitter le quartier, toutes les routes la ramenèrent devant la même maison.",
+   "tension": 0.6,
+   "act": [
+    [
+     "lina",
+     "run",
+     {
+      "to": [
+       -1,
+       -14
+      ]
+     }
+    ],
+    [
+     "rex",
+     "follow",
+     {
+      "who": "lina"
+     }
+    ],
+    [
+     "lina",
+     "mood",
+     {
+      "m": "worried",
+      "at": 0.5
+     }
+    ],
+    [
+     "tom",
+     "look",
+     {
+      "at": "lina"
+     }
+    ]
+   ],
+   "cam": [
+    "follow",
+    {
+     "target": "lina",
+     "dist": 7,
+     "height": 2.2,
+     "tension": 0.5
+    }
+   ],
+   "qc": {
+    "allow": {
+     "lina": [
+      "back"
+     ]
+    }
+   }
+  },
+  {
+   "id": "s04",
+   "set": "salon",
+   "line": "L'agent immobilier avait disparu.",
+   "tension": 0.75,
+   "pos": {
+    "lina": "door",
+    "rex": [
+     -2.5,
+     1
+    ]
+   },
+   "act": [
+    [
+     "porte",
+     "open",
+     {
+      "at": [
+       0,
+       0.35
+      ]
+     }
+    ],
+    [
+     "lina",
+     "walk",
+     {
+      "to": [
+       1.5,
+       0
+      ],
+      "at": [
+       0.15,
+       0.6
+      ]
+     }
+    ],
+    [
+     "lina",
+     "mood",
+     {
+      "m": "scared",
+      "at": 0.6
+     }
+    ],
+    [
+     "lina",
+     "gesture",
+     {
+      "g": "cover",
+      "at": [
+       0.65,
+       1
+      ]
+     }
+    ],
+    [
+     "rex",
+     "bark",
+     {
+      "at": [
+       0.55,
+       1
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "closeup",
+    {
+     "target": "lina",
+     "dist": 6,
+     "yaw": -0.3,
+     "tension": 0.8,
+     "height": 0.4
+    }
+   ],
+   "sfx": [
+    [
+     "porte_secours_vent.mp3",
+     0.05,
+     -10,
+     0.3
+    ]
+   ],
+   "transition": "dip"
+  }
+ ],
+ "hook": "Une maison\nà 1 euro ?",
+ "audio": {
+  "music": [
+   {
+    "file": "musique_mystere_revelation_115s.mp3",
+    "from": "s01",
+    "to": "s04",
+    "gain": -19
+   }
+  ],
+  "amb": {
+   "rue": {
+    "file": "ville_circulation.mp3",
+    "gain": -26
+   },
+   "salon": {
+    "file": "maison_nuit_horloge_parquet.mp3",
+    "gain": -24
+   }
+  }
+ }
+}

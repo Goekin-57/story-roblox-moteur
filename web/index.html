@@ -6,7 +6,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { SHOTS } from './shots.js';
-import { runQC, screenData } from './qc.js';
+import { runQC, screenData, contactQC, poseSignature } from './qc.js';
 import { hero } from './helpers.js';
 import { polish } from './look.js';
 import { makeFX } from './fx.js';
@@ -43,7 +43,7 @@ window.frame = (t, d) => {
   if (S.ticks) for (const f of S.ticks) f(t, d);
   FX.render(S); return true;
 };
-window.qc = () => runQC(S, renderer); window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
+window.qc = () => [...runQC(S, renderer), ...contactQC(S)]; window.qcSig = () => poseSignature(S); window.qcTimes = () => S.qcTimes || []; window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);
 window.ready = true;
 </script>
 </body></html>

@@ -1,0 +1,30 @@
+[
+ {
+  "id": "s01",
+  "seq": "rue",
+  "start": 0.0,
+  "frames": 84,
+  "dur": 2.8
+ },
+ {
+  "id": "s02",
+  "seq": "rue",
+  "start": 2.8,
+  "frames": 55,
+  "dur": 1.833
+ },
+ {
+  "id": "s03",
+  "seq": "rue",
+  "start": 4.633,
+  "frames": 178,
+  "dur": 5.933
+ },
+ {
+  "id": "s04",
+  "seq": "salon",
+  "start": 10.567,
+  "frames": 100,
+  "dur": 3.333
+ }
+]

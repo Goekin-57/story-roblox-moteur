@@ -2,3 +2,9 @@ web/node_modules
 __pycache__/
 *.mp4
 stills/
+cache/
+render_logs/
+render_progress.json
+previews/
+mix_cache.json
+stills/

@@ -49,6 +49,8 @@ export function polyDist(samples) {
 
 // ------------------------------------------------------------ palettes
 export const PALETTES = {
+  forest: { low: '#6aa84a', mid: '#4a8a3a', rock: '#6a6458', high: '#8ac86a', forest: '#2a6a3a' },
+  meadow: { low: '#8ad06a', mid: '#6ab04a', rock: '#8a8478', high: '#e8f0e0', forest: '#2f7a4a' },
   snowNight: { low: '#d9e3f7', mid: '#8f9ab3', rock: '#4f5870', high: '#eef3ff', forest: '#2f5a4e' },
   frozen: { low: '#d8fbf6', mid: '#8fd0d0', rock: '#5c8a96', high: '#f4ffff', forest: '#2f7a72' },
   storm: { low: '#c9c9cf', mid: '#7a7880', rock: '#4a464e', high: '#e6e6ea', forest: '#3a4a44' },
@@ -263,6 +265,13 @@ export function makeClouds({ n = 30, area, y = [80, 160], size = [120, 260], col
 
 // lighting presets
 export const PRESETS = {
+  // v4: daylight presets for any story
+  day: { sky: ['#3f8fe0', '#8cc8f4', '#e4f4ff'], fog: ['#cfe6f6', 0.0016], hemi: ['#e8f4ff', '#6a7a50', 1.5], sun: ['#fff6e0', 2.6, [0.5, 0.75, 0.35]], amb: ['#ffffff', 0.2], stars: false, sunDisc: true },
+  golden: { sky: ['#5a7ac8', '#f4b07a', '#ffe2a8'], fog: ['#f8d0a0', 0.0018], hemi: ['#ffe2c0', '#6a5040', 1.4], sun: ['#ffbf70', 2.6, [0.85, 0.28, -0.25]], amb: ['#ffb070', 0.25], stars: false, sunDisc: true },
+  dusk: { sky: ['#1c2050', '#7a4a8a', '#f08a6a'], fog: ['#7a5a7a', 0.0022], hemi: ['#d8b8ff', '#3a2a3a', 1.1], sun: ['#ff9a6a', 1.4, [0.9, 0.12, -0.2]], amb: ['#ff9a8a', 0.2], stars: false },
+  overcast: { sky: ['#8a96a4', '#b8c2cc', '#dde2e6'], fog: ['#c0c8d0', 0.0035], hemi: ['#e8eef4', '#5a6058', 1.5], sun: ['#f0f4ff', 1.1, [0.3, 0.8, 0.3]], amb: ['#ffffff', 0.3], stars: false },
+  underwater: { sky: ['#02304a', '#0a6a8a', '#3ab0c0'], fog: ['#0a5a7a', 0.03], hemi: ['#8ae8ff', '#02202a', 1.3], sun: ['#bff4ff', 1.2, [0.1, 1, 0.1]], amb: ['#3ac0e0', 0.3], stars: false },
+
   night: { sky: ['#070b24', '#1c2a5c', '#3c4a7a'], fog: ['#24305a', 0.0016], hemi: ['#8da2ff', '#2a2440', 1.0], sun: ['#a8b8ff', 1.1, [-0.4, 0.8, 0.3]], amb: ['#ffd39a', 0.15], stars: true, moon: true },
   mystery: { sky: ['#0d0626', '#3a1d6e', '#6a4a9a'], fog: ['#3a2a66', 0.0035], hemi: ['#a58cff', '#2a1a40', 1.0], sun: ['#c4a8ff', 0.9, [-0.3, 0.7, 0.4]], amb: ['#ff9ad8', 0.12], stars: true, moon: true },
   frozen: { sky: ['#1c5a7a', '#6fd3d6', '#e6fffb'], fog: ['#a8e6e6', 0.0011], hemi: ['#e8ffff', '#5a8a96', 1.5], sun: ['#ffffff', 1.6, [0.3, 0.6, -0.4]], amb: ['#b8f0ff', 0.25], stars: false },

@@ -28,5 +28,17 @@ bd = subprocess.run(['ffmpeg', '-v', 'info', '-i', out + '.mp4', '-vf', 'blackde
 print('\n'.join(l for l in bd.splitlines() if 'black_start' in l) or 'aucune image noire')
 vd = subprocess.run(['ffmpeg', '-v', 'info', '-i', out + '.mp4', '-af', 'volumedetect', '-vn', '-f', 'null', '-'], capture_output=True, text=True).stderr
 print('\n'.join(l for l in vd.splitlines() if 'max_volume' in l))
+# v4 checks: decoding errors, long silences, loudness, narration covered by the video
+dec = subprocess.run(['ffmpeg', '-v', 'error', '-i', out + '.mp4', '-f', 'null', '-'], capture_output=True, text=True).stderr.strip()
+print('fichier décodé sans erreur' if not dec else 'ERREUR décodage : ' + dec[:300])
+sil = subprocess.run(['ffmpeg', '-v', 'info', '-i', out + '.mp4', '-af', 'silencedetect=n=-45dB:d=2.5', '-vn', '-f', 'null', '-'], capture_output=True, text=True).stderr
+long_sil = [l.split('silence_start: ')[1] for l in sil.splitlines() if 'silence_start' in l]
+print('ALERTE silences de plus de 2,5 s à ' + ', '.join(x[:6] + ' s' for x in long_sil) if long_sil else 'pas de silence anormal')
+lu = subprocess.run(['ffmpeg', '-v', 'info', '-i', out + '.mp4', '-af', 'ebur128', '-vn', '-f', 'null', '-'], capture_output=True, text=True).stderr
+I = [l for l in lu.splitlines() if l.strip().startswith('I:')]
+if I: print('sonie intégrée', I[-1].strip(), '(cible TikTok -14 LUFS, entre -16 et -12)')
+if os.path.exists('words.json'):
+    w = json.load(open('words.json'))
+    if w and w[-1]['end'] > D: print(f"ERREUR la narration finit à {w[-1]['end']:.1f} s, après la vidéo ({D:.1f} s)")
 run('ffmpeg', '-v', 'error', '-y', '-i', out + '.mp4', '-vf', 'fps=1/6,scale=216:384,tile=6x4', '-frames:v', '1', 'planche.jpg')
 print('planche.jpg a relire')

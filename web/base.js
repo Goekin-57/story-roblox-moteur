@@ -129,6 +129,30 @@ export function faceTex(skin, e) {
   return t;
 }
 
+// blend two poses: every joint is interpolated, the face switches at the middle
+const _snap = [];
+function poseBlend(ch, a, b, k) {
+  k = Math.min(1, Math.max(0, k));
+  if (k <= 0.001) return posePerso(ch, a);
+  if (k >= 0.999) return posePerso(ch, b);
+  // joints only: the root keeps the heading set by the caller (blending it could flip the yaw past 90°)
+  const parts = [ch.torso, ch.neck, ...ch.arms, ...ch.legs];
+  const rootY = ch.root.position.y;
+  posePerso(ch, { ...a, _noFace: k >= 0.5 });
+  _snap.length = 0;
+  for (const o of parts) _snap.push([o.quaternion.clone(), o.position.y, o.scale.y]);
+  const r0 = [ch.root.rotation.x, ch.root.rotation.z, ch.root.position.y];
+  ch.root.position.y = rootY;
+  posePerso(ch, { ...b, _noFace: k < 0.5 });
+  parts.forEach((o, i) => {
+    const [q, y, sy] = _snap[i];
+    o.quaternion.copy(q).slerp(o.quaternion.clone(), k);
+    o.position.y = y + (o.position.y - y) * k; o.scale.y = sy + (o.scale.y - sy) * k;
+  });
+  ch.root.rotation.x = r0[0] + (ch.root.rotation.x - r0[0]) * k; ch.root.rotation.z = r0[1] + (ch.root.rotation.z - r0[1]) * k;
+  ch.root.position.y = r0[2] + (ch.root.position.y - r0[2]) * k;
+}
+
 function shade(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
 
 // ---------------------------------------------------------------- character animation (v3)
@@ -157,11 +181,15 @@ export const GESTURES = ['point', 'wave', 'scratch', 'startle', 'shrug', 'facepa
 const sstep = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const _v = new THREE.Vector3();
 function posePerso(ch, p) {
+  ch._act = p.action || (p.sit ? 'sit' : null);
   const { legs, arms, torso, neck, root, c } = ch;
   const t = p.t || 0, sd = c.seed || 0;
   legs.forEach(l => { l.rotation.set(0, 0, 0); });
   arms.forEach(a => { a.rotation.set(0, 0, 0); });
-  torso.position.y = 1.2; torso.rotation.set(0, 0, 0); neck.rotation.set(0, 0, 0); root.rotation.z = 0;
+  torso.position.y = 1.2; torso.rotation.set(0, 0, 0); neck.rotation.set(0, 0, 0); root.rotation.z = 0; root.rotation.x = 0;
+  // undo last frame's lift only if the caller did not place the character again since
+  if (ch._lift && root.position.y === ch._posAfter) root.position.y -= ch._lift;
+  ch._lift = 0;
   const mood = MOODS[p.mood] || MOODS.neutral;
   torso.scale.y = 1 + Math.sin(t * 2.2 + sd) * 0.02 + (mood.sob ? Math.max(0, Math.sin(t * 7)) * 0.03 : 0);
   // ---- locomotion: p.walk / p.run = steps per second, or p.dist = distance walked (feet never slide)
@@ -255,6 +283,47 @@ function posePerso(ch, p) {
   if (p.lookYaw !== undefined) neck.rotation.y = p.lookYaw;
   if (p.lookUp) neck.rotation.x = -p.lookUp;
   if (p.tilt) neck.rotation.z = p.tilt;
+  // ---- v4 full-body actions: pose({ action: 'jump', au: u }) with au 0 -> 1 over the action.
+  // The body is lifted/rotated here; the caller keeps setting root.position on the ground each frame.
+  if (p.action) {
+    const u = Math.min(1, Math.max(0, p.au ?? 0.5)), L = arms[0], R = arms[1];
+    let lift = 0;
+    switch (p.action) {
+      case 'jump': { // crouch, take off, airborne, land (height p.height, default 1.1)
+        const h = p.height ?? 1.1;
+        if (u < 0.2) { const k = sstep(0, 0.2, u); torso.position.y -= 0.18 * k; torso.rotation.x += 0.25 * k; L.rotation.x = R.rotation.x = 0.6 * k; }
+        else if (u < 0.85) { const k = (u - 0.2) / 0.65; lift = 4 * h * k * (1 - k); legs[0].rotation.x = -0.45; legs[1].rotation.x = 0.35; L.rotation.z = -1.2; R.rotation.z = 1.2; L.rotation.x = R.rotation.x = -0.6; }
+        else { const k = 1 - sstep(0.85, 1, u); torso.position.y -= 0.16 * k; torso.rotation.x += 0.2 * k; }
+        face.mouth = face.mouth || 'o'; break;
+      }
+      case 'climb': { const ph = (p.dist ?? (p.t || 0) * 1.6) * Math.PI; const s2 = Math.sin(ph); L.rotation.x = -2.6 + s2 * 0.35; R.rotation.x = -2.6 - s2 * 0.35; legs[0].rotation.x = -0.6 - s2 * 0.5; legs[1].rotation.x = -0.6 + s2 * 0.5; torso.rotation.x -= 0.05; break; }
+      case 'sit': { const k = sstep(0, 1, u); legs.forEach(l => l.rotation.x = -1.5 * k); L.rotation.x = R.rotation.x = -0.35 * k; break; }
+      case 'sleep': { root.rotation.x = -Math.PI / 2; lift = 0.36; torso.scale.y = 1 + Math.sin((p.t || 0) * 1.3) * 0.025; face.eye = 'closed'; face.mouth = face.mouth || 'flat'; L.rotation.z = -0.1; R.rotation.z = 0.1; break; }
+      case 'fall': { // trips forward and ends lying face down
+        const k = sstep(0.1, 0.75, u); root.rotation.x = k * Math.PI / 2; lift = 0.3 * k; L.rotation.x = R.rotation.x = -2.4 * Math.min(1, u * 3); legs[1].rotation.x = 0.4 * (1 - k); face.eye = 'wide'; face.mouth = 'o'; break;
+      }
+      case 'getUp': { const k = 1 - sstep(0.1, 0.8, u); root.rotation.x = k * Math.PI / 2; lift = 0.3 * k; L.rotation.x = R.rotation.x = -1.2 * k; break; }
+      case 'carry': L.rotation.x = R.rotation.x = -1.25; L.rotation.z = 0.32; R.rotation.z = -0.32; torso.rotation.x -= 0.05; break;
+      case 'hold': R.rotation.x = -1.0; R.rotation.z = -0.12; break;
+      case 'push': L.rotation.x = R.rotation.x = -1.5; torso.rotation.x += 0.28; legs[0].rotation.x = 0.35; legs[1].rotation.x = -0.25; break;
+      case 'pull': L.rotation.x = R.rotation.x = -1.4; torso.rotation.x -= 0.22; legs[0].rotation.x = -0.3; legs[1].rotation.x = 0.3; break;
+      case 'crouch': torso.position.y -= 0.35 * sstep(0, 1, u); torso.rotation.x += 0.35 * sstep(0, 1, u); L.rotation.x = R.rotation.x = -0.9 * sstep(0, 1, u); break;
+      case 'hide': torso.position.y -= 0.4; torso.rotation.x += 0.45; L.rotation.x = R.rotation.x = -2.2; L.rotation.z = 0.5; R.rotation.z = -0.5; face.eye = face.eye || 'wide'; break;
+      case 'kneel': legs[0].rotation.x = -1.5; torso.position.y -= 0.55; break;
+    }
+    if (lift) { root.position.y += lift; ch._lift = lift; }
+  }
+  ch._posAfter = root.position.y;
+  // arms never exactly against the torso sides (coplanar faces flicker)
+  arms[0].rotation.z = Math.min(arms[0].rotation.z, -0.035); arms[1].rotation.z = Math.max(arms[1].rotation.z, 0.035);
+  // ---- v4 reach: aim an arm at a world point (grab, give, open, touch). p.reachR / p.reachL = Vector3, p.reachK = 0..1
+  for (const [key, arm] of [['reachR', arms[1]], ['reachL', arms[0]]]) {
+    if (!p[key]) continue;
+    root.updateMatrixWorld(true);
+    const tl = torso.worldToLocal(_v.copy(p[key])).sub(arm.position).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), tl);
+    arm.quaternion.slerp(q, Math.min(1, Math.max(0, p.reachK ?? 1)));
+  }
   // ---- face: mood < gesture < explicit p.face
   const base = { ...mood.face, ...face, ...(p.face || {}) };
   if (p.talk) {
@@ -264,6 +333,7 @@ function posePerso(ch, p) {
   const blinkPh = (t + sd * 0.37) % 3.3;
   // blinking is opt-in (p.blink): random blinks were landing on close-ups and short shots
   if (p.blink && blinkPh < 0.12 && !base.eye) base.eye = 'closed';
+  if (p._noFace) return;
   const key = JSON.stringify(base);
   if (key !== ch._last) { ch._last = key; ch.setFace(base); }
 }
@@ -335,7 +405,7 @@ export function makeChar(o) {
     for (const s of [-1, 1]) { const pnl = box(0.36, 0.95, 0.07, vm, 0.03); pnl.position.set(s * 0.34, 0.62, 0.29); torso.add(pnl); }
   } else if (c.top === 'hoodie') {
     const dk = mat(shade(c.shirt, 0.78));
-    const hood = box(0.95, 0.4, 0.32, shirtMat, 0.03); hood.position.set(0, 1.12, -0.36); torso.add(hood);
+    const hood = box(0.95, 0.34, 0.3, shirtMat, 0.03); hood.position.set(0, 0.99, -0.45); torso.add(hood);
     const pk = box(0.66, 0.3, 0.05, dk, 0.02); pk.position.set(0, 0.3, 0.3); torso.add(pk);
     for (const s of [-1, 1]) { const st = box(0.05, 0.35, 0.04, mat('#f2f2f2')); st.position.set(s * 0.14, 0.92, 0.31); torso.add(st); }
   } else if (c.top === 'overalls') {
@@ -358,6 +428,7 @@ export function makeChar(o) {
     const p = new THREE.Group(); p.position.set(s * 0.74, 1.05, 0);
     const a = box(0.42, 1.0, 0.46, sleeveMat, OL); a.position.y = -0.42; p.add(a);
     const h = box(0.4, 0.26, 0.44, skinM, OL); h.position.y = -1.03; p.add(h);
+    const grip = new THREE.Group(); grip.position.set(0, -1.12, 0.05); grip.name = 'main'; p.add(grip); p.userData.grip = grip;
     torso.add(p); arms.push(p);
   }
   const neck = new THREE.Group(); neck.position.y = 1.15; torso.add(neck);
@@ -473,6 +544,10 @@ export function makeChar(o) {
     // Scale the whole head (head block + face + hair + hat), never head.scale alone:
     // the face and the hair are attached to the neck and would end up buried inside the head.
     setHeadScale(k) { neck.scale.setScalar(k); },
+    // v4: hand anchor (side 'R' or 'L') to hold objects: perso.hand('R').add(objet), or use grab()/release() in helpers
+    hand(side = 'R') { return arms[side === 'L' ? 0 : 1].userData.grip; },
+    // v4: smooth transition between two poses (k = 0 -> a, 1 -> b): moods, gestures, actions all blend
+    poseBlend(a, b, k) { poseBlend(this, a, b, k); },
     setFace(e) { this.expr = e; faceM.map = faceTex(c.skin, { mustache: c.mustache, beard: c.beard, ...e }); faceM.needsUpdate = true; },
     pose(p = {}) { posePerso(this, p); },
   };

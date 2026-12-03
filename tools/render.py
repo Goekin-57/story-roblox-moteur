@@ -36,10 +36,12 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         p = super().translate_path(path)
-        if not os.path.exists(p):  # fall back to the engine's own files
-            alt = os.path.join(ENGINE_WEB, os.path.relpath(p, os.path.join(ROOT, 'web')))
-            if os.path.exists(alt):
-                return alt
+        if not os.path.exists(p):  # fall back to the engine's own files, then to the story folder (story.json)
+            rel = os.path.relpath(p, os.path.join(ROOT, 'web'))
+            for base in (ENGINE_WEB, ROOT):
+                alt = os.path.join(base, rel)
+                if os.path.exists(alt):
+                    return alt
         return p
 
 
@@ -134,12 +136,13 @@ def stills(ids, fracs=(0.1, 0.5, 0.9)):
 
 
 def video(ids):
-    os.makedirs(os.path.join(ROOT, 'shots'), exist_ok=True)
+    outdir = os.environ.get('SHOTDIR', os.path.join(ROOT, 'shots'))
+    os.makedirs(outdir, exist_ok=True)
     with sync_playwright() as p:
         b, pg = open_page(p)
         for sid in ids:
             s = shots[sid]; d = s['dur']; n = s['frames']
-            out = os.path.join(ROOT, 'shots', f'{sid}.mp4'); tmp = out.replace('.mp4', '.part.mp4')
+            out = os.path.join(outdir, f'{sid}.mp4'); tmp = out.replace('.mp4', '.part.mp4')
             t0 = time.time()
             load(pg, sid)
             vf = ['-vf', GRADE[sid]] if sid in GRADE else []
@@ -244,17 +247,32 @@ def qc(ids, fracs=(0.1, 0.5, 0.9)):
             opts = pg.evaluate('qcOpts()'); allopts[sid] = opts
             found = {}
             data[sid] = []
-            for f in fracs:
+            # v4: also sample the key moments declared by the shot (grabs, gestures, falls...), not only 10/50/90 %
+            extra = [round(x, 3) for x in pg.evaluate('qcTimes()') if all(abs(x - f) > 0.06 for f in fracs)][:4]
+            sigs = []
+            for f in sorted(set(fracs) | set(extra)):
                 t = round(d * f * FPS) / FPS
                 pg.evaluate('([t, d]) => frame(t, d)', [t, d])
                 still = os.path.join(ROOT, 'stills', f'{sid}_{int(f*100):02d}.jpg')
                 open(still, 'wb').write(jpg(pg, 0.85))
                 res = [(r['level'], r['what']) for r in pg.evaluate('qc()')]
+                sig = pg.evaluate('qcSig()'); sigs.append(sig)
+                pg.evaluate('([t, d]) => frame(t, d)', [min(d, t + 1 / FPS), d]); sig2 = pg.evaluate('qcSig()')
+                for name, a in sig.items():  # jump between two consecutive frames = teleport
+                    b2 = sig2.get(name)
+                    if b2 and sum((x - y) ** 2 for x, y in zip(a['p'], b2['p'])) ** 0.5 * FPS > 14:
+                        res.append(('ALERTE', f'{name} se téléporte (saut de position entre deux images)'))
+                pg.evaluate('([t, d]) => frame(t, d)', [t, d])
                 res += image_checks(still, opts)
                 mo, sd = motion_checks(pg, t, d, opts)
                 res += mo; data[sid].append(sd)
                 for key in res:
-                    found.setdefault(key, []).append(f'{int(f*100)}%')
+                    found.setdefault(key, []).append(f'{round(f*100)}%')
+            # frozen: a main character that does not move at all during a shot of more than 2.5 s
+            if d > 2.5 and len(sigs) >= 3:
+                for name in sigs[0]:
+                    if all(name in x for x in sigs) and len({(tuple(x[name]['p']), x[name]['j']) for x in sigs}) == 1 and 'still' not in opts.get('allowCam', []):
+                        found.setdefault(('ALERTE' if sigs[0][name]['hero'] else 'info', f'{name} reste figé pendant tout le plan'), []).append('plan')
             issues = sorted(found.items(), key=lambda kv: ['ERREUR', 'ALERTE', 'info'].index(kv[0][0]))
             for (lvl, what), when in issues:
                 lines.append(f'{sid:6s} {lvl:7s} {what}  [{", ".join(sorted(set(when)))}]')
