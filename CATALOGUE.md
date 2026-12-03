@@ -10,7 +10,7 @@ Lire ce fichier et `exemples/demo_v4/story.json` suffit pour écrire une histoir
 - **Meubles (aussi en `props`)** : bed, desk, chair, table, sofa, wardrobe, shelf, rug, lamp, tv, counter, fridge, board, chest, console, pod, crate, barrel, bench, well, fence
 - **Véhicules (`props`)** : car, bus, cart, boat, bike
 - **Verbes (`act`)** : walk, run, follow, chase, jump, climb, sit, sleep, lie, fall, getUp, crouch, hide, kneel, push, pull, carry, hold, hug, help, gesture, mood, look, say, grab, give, drop, place, open, close, drive, fly, swim, attack, roar, bark, eat, action, wear, grow, shrink, injure, heal, transform, mount, dismount, float
-- **Humeurs (`mood`)** : neutral, happy, smile, sad, crying, scared, terrified, surprised, angry, worried, thinking, determined, tired, suspicious, amazed
+- **Humeurs (`mood`)** : neutral, happy, smile, sad, crying, scared, terrified, surprised, angry, furious, worried, thinking, determined, tired, suspicious, amazed
 - **Gestes (`gesture`)** : point, wave, scratch, startle, shrug, facepalm, cover, crossArms, hips, reach, nod, no, clap, hug, cheer, bow, sigh, lookAround, chin, knock, shush
 - **Caméras (`cam`)** : aerial, pan, macro, track, low, pov, reveal, follow, ots, wide, closeup, orbit
 - **Événements (`events`)** : quake, lightning, flood, collapse

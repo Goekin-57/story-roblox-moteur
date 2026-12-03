@@ -61,7 +61,7 @@ export function makeFurniture(kind, o = {}, R = Math.random) {
     case 'desk': { w = 2.6; d = 1.4; add(bx(2.6, 0.15, 1.4, WOOD(o.color)), 0, 1.45, 0); for (const [x, z] of [[-1.15, -0.55], [1.15, -0.55], [-1.15, 0.55], [1.15, 0.55]]) add(bx(0.15, 1.4, 0.15, WOOD(o.color)), x, 0.7, z); const dr = add(bx(0.9, 0.35, 1.2, WOOD('#8a5a32')), 0.75, 1.2, 0); dr.name = 'tiroir'; g.userData.top = 1.52; break; }
     case 'chair': { w = 1; d = 1; add(bx(1, 0.15, 1, WOOD(o.color)), 0, 0.95, 0); for (const [x, z] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) add(bx(0.12, 0.9, 0.12, WOOD(o.color)), x, 0.45, z); add(bx(1, 1.1, 0.12, WOOD(o.color)), 0, 1.55, -0.45); g.userData.seat = 1.03; break; }
     case 'table': { w = 3; d = 2; add(bx(3, 0.15, 2, WOOD(o.color)), 0, 1.45, 0); for (const [x, z] of [[-1.35, -0.85], [1.35, -0.85], [-1.35, 0.85], [1.35, 0.85]]) add(bx(0.15, 1.4, 0.15, WOOD(o.color)), x, 0.7, z); g.userData.top = 1.52; break; }
-    case 'sofa': { w = 3.4; d = 1.5; const c = surface('fabric', { color: o.color || pick(['#6a7ad8', '#c06a5a', '#5aa07a', '#d8a04a'], R), tile: 0.5 }); add(bx(3.4, 0.6, 1.5, c), 0, 0.5, 0); add(bx(3.4, 1.0, 0.4, c), 0, 1.2, -0.55); for (const s of [-1, 1]) add(bx(0.35, 0.9, 1.5, c), s * 1.55, 0.75, 0); g.userData.seat = 0.95; g.traverse(m => { m.userData.soft = true; }); break; }
+    case 'sofa': { w = 3.4; d = 1.5; const c = surface('fabric', { color: o.color || pick(['#6a7ad8', '#c06a5a', '#5aa07a', '#d8a04a'], R), tile: 0.5 }); add(bx(3.4, 0.6, 1.5, c), 0, 0.5, 0); add(bx(3.0, 1.0, 0.4, c), 0, 1.2, -0.55); for (const s of [-1, 1]) add(bx(0.38, 0.9, 1.56, c), s * 1.6, 0.75, 0); g.userData.seat = 0.95; g.traverse(m => { m.userData.soft = true; }); break; }
     case 'wardrobe': { w = 2.2; d = 1.1; add(bx(2.2, 3.6, 1.1, WOOD(o.color)), 0, 1.8, 0); for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.name = s < 0 ? 'porte_g' : 'porte_d'; piv.position.set(s * 1.08, 0, 0.56); const dm = bx(1.06, 3.4, 0.08, WOOD('#8a5a32')); dm.position.set(-s * 0.53, 1.8, 0); piv.add(dm); g.add(piv); } break; }
     case 'shelf': { w = 2.4; d = 0.7; add(bx(2.4, 3.2, 0.7, WOOD(o.color)), 0, 1.6, -0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { const h = 0.5 + R() * 0.25; add(bx(0.22, h, 0.5, mat(pick(['#c04a3a', '#3a6ac0', '#e0b03a', '#4a9a5a', '#8a4ac0'], R)), 0), -0.95 + i * 0.3, 0.55 + r * 1.0 + h / 2, 0.15); } break; }
     case 'rug': { w = 3; d = 2.2; add(bx(3, 0.04, 2.2, surface('carpet', { color: o.color || '#c05a5a', tile: 0.6 }), 0), 0, 0.02, 0); g.userData.flat = true; break; }
@@ -178,9 +178,19 @@ const SETS = {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), surface(floorKind, { color: floorKind === 'tiles' ? '#d8d0c4' : floorKind === 'metal' ? '#8a929e' : '#b88a5a', tile: 1.2 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.label = 'sol'; scene.add(floor);
     const wallM = surface('plaster', { color: spec.wall || pick(['#f0e4d0', '#dfe8f0', '#f4dede', '#e4f0dc'], R), tile: 2 });
     const wall = (w, x, z, ry) => { const m = bx(w, H, 0.3, wallM, 0); m.position.set(x, H / 2, z); m.rotation.y = ry; m.userData.label = 'mur'; scene.add(m); return m; };
-    wall(W, 0, -D / 2, 0); wall(D, -W / 2, 0, Math.PI / 2); wall(D, W / 2, 0, Math.PI / 2);
-    // front wall with a door opening on the right (camera usually looks from the open side, +z)
-    const dx = W / 2 - 2.2;
+    // back wall with a real door opening on the right (camera usually looks from the open side, +z):
+    // opening the door shows a dark corridor where something can wait
+    const dx = W / 2 - 2.2, ow = 2.0, oh = 4.0;
+    const lw = dx - ow / 2 + W / 2, rw = W / 2 - dx - ow / 2;
+    wall(lw, -W / 2 + lw / 2, -D / 2, 0); wall(rw, W / 2 - rw / 2, -D / 2, 0);
+    const lint = bx(ow, H - oh, 0.3, wallM, 0); lint.position.set(dx, oh + (H - oh) / 2, -D / 2); lint.userData.label = 'mur'; scene.add(lint);
+    wall(D, -W / 2, 0, Math.PI / 2); wall(D, W / 2, 0, Math.PI / 2);
+    { const cm = surface('plaster', { color: '#3a3430', tile: 2 }), CL = 5;
+      const cf = bx(ow + 1.2, 0.1, CL, WOOD('#4a3626'), 0); cf.position.set(dx, -0.05, -D / 2 - CL / 2); scene.add(cf);
+      for (const sx of [-1, 1]) { const cw = bx(0.3, H, CL, cm, 0); cw.position.set(dx + sx * (ow / 2 + 0.6), H / 2, -D / 2 - CL / 2); cw.userData.label = 'mur'; scene.add(cw); }
+      const cb = bx(ow + 1.5, H, 0.3, cm, 0); cb.position.set(dx, H / 2, -D / 2 - CL); cb.userData.label = 'mur'; scene.add(cb);
+      const cc = bx(ow + 1.5, 0.2, CL, cm, 0); cc.position.set(dx, oh + 0.1, -D / 2 - CL / 2); scene.add(cc);
+      out.anchors.corridor = V(dx, 0, -D / 2 - 1.8); }
     const doorPiv = new THREE.Group(); doorPiv.name = 'porte'; doorPiv.position.set(dx + 0.95, 0, -D / 2 + 0.2);
     const door = bx(1.9, 3.8, 0.12, WOOD('#8a5a32')); door.position.set(-0.95, 1.9, 0); doorPiv.add(door); scene.add(doorPiv);
     const knob = bx(0.12, 0.12, 0.12, mat('#e0c060'), 0); knob.position.set(-1.7, 1.8, 0.1); doorPiv.add(knob);

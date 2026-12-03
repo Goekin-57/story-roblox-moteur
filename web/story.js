@@ -125,17 +125,20 @@ function simulate(story) {
   const plans = [];
   for (const sh of story.shots) {
     const start = JSON.parse(JSON.stringify(state));
-    for (const [n, st] of Object.entries(start)) if (st.posBySet && st.posBySet[sh.set] !== undefined && st.set !== sh.set) { st.pos = st.posBySet[sh.set]; }
-    for (const [n, p] of Object.entries(sh.pos || {})) start[n] = { ...(start[n] || {}), set: sh.set, pos: p, holder: start[n]?.holder && sh.pos[n] ? null : start[n]?.holder };
+    for (const [n, st] of Object.entries(start)) if (st.posBySet && st.posBySet[sh.set] !== undefined && st.set !== sh.set) { st.pos = st.posBySet[sh.set]; st.face = (st.faceBySet || {})[sh.set] ?? null; }
+    for (const [n, p] of Object.entries(sh.pos || {})) start[n] = { ...(start[n] || {}), set: sh.set, pos: p, face: null, holder: start[n]?.holder && sh.pos[n] ? null : start[n]?.holder };
     // a character carrying an object brings it to the new set
     for (const [n, st] of Object.entries(start)) if (st.holder && start[st.holder] && start[st.holder].set === sh.set) st.set = sh.set;
     plans.push(start);
     Object.assign(state, JSON.parse(JSON.stringify(start)));
+    for (const [n, f] of Object.entries(sh.face || {})) (state[n] = state[n] || { set: sh.set }).face = f;
     for (const [who, verb, o = {}] of sh.act || []) {
       const s = state[who] = state[who] || { set: sh.set };
       s.set = sh.set;
-      if ((verb === 'walk' || verb === 'run' || verb === 'chase') && o.to) s.pos = o.to;
-      if ((verb === 'walk' || verb === 'run') && o.path) s.pos = o.path[o.path.length - 1];
+      // facing persists too: after a walk the character still faces where it was going
+      if ((verb === 'walk' || verb === 'run' || verb === 'chase') && o.to) { s.face = { from: s.pos ?? null, to: o.to }; s.pos = o.to; }
+      if ((verb === 'walk' || verb === 'run') && o.path) { const P = o.path; s.face = { from: P.length > 1 ? P[P.length - 2] : (s.pos ?? null), to: P[P.length - 1] }; s.pos = P[P.length - 1]; }
+      if (verb === 'open' || verb === 'close') (s.opened = s.opened || {})[o.part || '_'] = verb === 'open' ? { angle: o.angle ?? null, axis: o.axis ?? null, slide: !!o.slide, by: o.by ?? null } : false;
       if (verb === 'mood') s.mood = o.m;
       if (verb === 'wear') s.look = { ...(s.look || {}), ...(o.look || {}) };
       if (verb === 'grow' || verb === 'shrink') s.size = o.to;
@@ -146,9 +149,9 @@ function simulate(story) {
       if (verb === 'grab') state[o.obj] = { ...(state[o.obj] || {}), holder: who, set: sh.set };
       if (verb === 'give') state[o.obj] = { ...(state[o.obj] || {}), holder: o.to, set: sh.set };
       if (verb === 'drop' || verb === 'place') state[o.obj] = { ...(state[o.obj] || {}), holder: null, pos: o.to || s.pos, set: sh.set };
-      if (['sit', 'sleep', 'lie'].includes(verb)) s.rest = verb; else if (['walk', 'run', 'getUp', 'chase'].includes(verb)) s.rest = null;
+      if (['sit', 'sleep', 'lie', 'fly', 'swim'].includes(verb)) s.rest = verb; else if (['walk', 'run', 'getUp', 'chase'].includes(verb)) s.rest = null;
     }
-    for (const [n, st] of Object.entries(state)) if (st.set === sh.set && st.pos !== undefined) (st.posBySet = st.posBySet || {})[sh.set] = st.pos;
+    for (const [n, st] of Object.entries(state)) if (st.set === sh.set && st.pos !== undefined) { (st.posBySet = st.posBySet || {})[sh.set] = st.pos; (st.faceBySet = st.faceBySet || {})[sh.set] = st.face ?? null; }
   }
   return plans;
 }
@@ -200,12 +203,32 @@ function buildShot(S, story, sh, start, custom) {
     const o = e.ch ? e.ch.root : e.obj, p = posOf(n);
     const top = typeof (start[n] || {}).pos === 'string' && W.objects[start[n].pos] ? (W.objects[start[n].pos].userData.top || 0) : 0;
     o.position.set(p.x, p.y + top, p.z);
-    const f = (sh.face || {})[n];
+    let f = (sh.face || {})[n];
+    if (f === undefined && start[n] && start[n].face != null && !(sh.pos || {})[n]) f = start[n].face;   // facing carried over from the previous shot
+    if (f && typeof f === 'object' && !Array.isArray(f) && 'to' in f) {
+      const a = f.from != null ? (target(f.from)?.isVector3 ? target(f.from) : null) : null, b = target(f.to);
+      const bp = b && (b.root ? b.root.position : b.isVector3 ? b : b.position);
+      const ap = a || p;
+      f = bp && Math.hypot(bp.x - ap.x, bp.z - ap.z) > 0.05 ? Math.atan2(bp.x - ap.x, bp.z - ap.z) : undefined;
+    }
     const tgt = typeof f === 'number' ? null : target(f);
     if (typeof f === 'number') o.rotation.y = f;
     else if (tgt) { const tp = tgt.root ? tgt.root.position : tgt.isVector3 ? tgt : tgt.position; o.rotation.y = Math.atan2(tp.x - p.x, tp.z - p.z); }
     else o.rotation.y = Math.atan2(cam0.x - p.x, cam0.z - p.z) * 0.3;
     e.base = o.position.clone(); e.rot0 = o.rotation.y;
+  }
+  // set objects left open in an earlier shot (doors, chests, drawers) are still open, even when the shot does not mention them
+  for (const [n, st] of Object.entries(start)) {
+    if (!W.objects[n] || !st || st.set !== sh.set || !st.opened) continue;
+    const e = { obj: W.objects[n] };
+      for (const [part, op] of Object.entries(st.opened || {})) {
+        if (!op) continue;
+        const obj = e.obj, piv = obj.getObjectByName ? (obj.getObjectByName(part !== '_' ? part : 'porte') || obj.getObjectByName('porte_d') || obj.getObjectByName('couvercle') || obj.getObjectByName('tiroir') || obj) : obj;
+        if (piv.name === 'tiroir' || op.slide) piv.position.add(V3(op.by || [0, 0, 0.7]));
+        else if (piv.name === 'passage_secret') piv.position.add(V3(op.by || [0, -5.2, 0]));
+        else piv.rotation[op.axis || (piv.name === 'couvercle' ? 'x' : 'y')] += op.angle ?? (piv.name === 'couvercle' ? -1.4 : -1.6);
+        piv.userData.wasOpen = true;
+      }
   }
   for (const e of onHost) { const host = ents[e.spec.on]; const hb = host.ch ? (host.ch.body || host.ch.root) : host.obj; hb.add(e.obj); e.obj.position.set(...(e.spec.at || [0, 1, 0])); e.obj.rotation.y = e.spec.rot || 0; e.base = e.obj.position.clone(); e.rot0 = e.obj.rotation.y; }
   // --- actions
@@ -221,8 +244,10 @@ function buildShot(S, story, sh, start, custom) {
       if (verb === 'open' || verb === 'close') {
         const obj = e.obj; const piv = obj.getObjectByName ? (obj.getObjectByName(o.part || 'porte') || obj.getObjectByName('porte_d') || obj.getObjectByName('couvercle') || obj.getObjectByName('tiroir') || obj) : obj;
         const ang = o.angle ?? (piv.name === 'couvercle' ? -1.4 : -1.6);
-        if (piv.name === 'tiroir' || o.slide) perFrame.push(slide(piv, { by: o.by || [0, 0, 0.7], t0: a0, t1: a1 }));
-        else if (piv.name === 'passage_secret') perFrame.push(slide(piv, { by: o.by || [0, -5.2, 0], t0: a0, t1: a1 }));
+        const back = verb === 'close' && piv.userData.wasOpen, neg = b => b.map(x => -x);
+        if (piv.name === 'tiroir' || o.slide) perFrame.push(slide(piv, { by: back ? neg(o.by || [0, 0, 0.7]) : o.by || [0, 0, 0.7], t0: a0, t1: a1 }));
+        else if (piv.name === 'passage_secret') perFrame.push(slide(piv, { by: back ? neg(o.by || [0, -5.2, 0]) : o.by || [0, -5.2, 0], t0: a0, t1: a1 }));
+        else if (back) perFrame.push(hinge(piv, { axis: o.axis || (piv.name === 'couvercle' ? 'x' : 'y'), from: 0, to: -ang, t0: a0, t1: a1 }));
         else perFrame.push(verb === 'open' ? hinge(piv, { axis: o.axis || (piv.name === 'couvercle' ? 'x' : 'y'), from: 0, to: ang, t0: a0, t1: a1 }) : hinge(piv, { axis: o.axis || 'y', from: ang, to: 0, t0: a0, t1: a1 }));
       }
       if (verb === 'drive' && e.obj) { const pts = (o.path || [o.from || [e.base.x, e.base.z], o.to]).map(anchor); perFrame.push(u => driveAlong(e.obj, pts, sm(a0, a1, u))); }
@@ -301,6 +326,7 @@ function buildShot(S, story, sh, start, custom) {
       if (!list.some(a => a[1] === 'look')) { const sp = speaking.find(x => x !== n); if (sp && ents[sp].ch) { pose.lookAt = ents[sp].ch.root.position.clone().add(new THREE.Vector3(0, (ents[sp].ch.eyeHeight ?? 2.8) * ents[sp].ch.root.scale.y, 0)); pose.lookAmount = 0.8; } }
       if (st.rest === 'sit') { pose.action = 'sit'; pose.au = 1; }
       if (st.rest === 'sleep' || st.rest === 'lie') { pose.action = e.kind === 'creature' ? st.rest : 'sleep'; pose.au = 1; }
+      if (st.rest === 'fly' || st.rest === 'swim') { pose.action = st.rest; } // keeps hovering / swimming where the last shot left it
       for (const [, verb, a = {}] of list) {
         const [a0, a1] = span(a.at, ['walk', 'run', 'follow', 'fly', 'swim', 'drive', 'climb'].includes(verb) ? [0, 1] : [0.2, 0.8]);
         const k = sm(a0, a1, u), inside = u >= a0 && u <= a1, au = (u - a0) / Math.max(1e-6, a1 - a0);
@@ -341,6 +367,8 @@ function buildShot(S, story, sh, start, custom) {
           case 'hug': if (u >= a0) { pose.gesture = 'hug'; pose.gu = Math.min(0.5, au); } break;
           case 'sit': case 'sleep': case 'lie': case 'fall': case 'getUp': case 'jump': case 'crouch': case 'hide': case 'kneel': case 'push': case 'pull': case 'carry': case 'hold': case 'climb':
           case 'attack': case 'roar': case 'bark': case 'eat': case 'action':
+            // block-people monsters, giants and humans roar with their whole face (furious mood, open mouth)
+            if ((verb === 'roar' || verb === 'attack') && inside && (ch.kind === 'monster' || ch.kind === 'giant' || e.kind !== 'creature')) pose.mood = 'furious';
             if (u >= a0) { pose.action = verb === 'action' ? a.name : verb; pose.au = Math.min(1, au); if (verb === 'jump') pose.height = a.height; if (verb === 'sit' && a.on && W.objects[a.on]) { const s2 = W.objects[a.on]; o.position.y = (s2.userData.seat || 1) - 1.2 + 0.2; } }
             break;
         }

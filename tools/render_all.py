@@ -54,17 +54,20 @@ if os.path.exists('story.json'):
     for sh in st['shots']:
         start = copy.deepcopy(state)
         for n, v in start.items():
-            if v.get('posBySet', {}).get(sh['set']) is not None and v.get('set') != sh['set']: v['pos'] = v['posBySet'][sh['set']]
+            if v.get('posBySet', {}).get(sh['set']) is not None and v.get('set') != sh['set']: v['pos'] = v['posBySet'][sh['set']]; v['face'] = v.get('faceBySet', {}).get(sh['set'])
         for n, p in (sh.get('pos') or {}).items():
-            start[n] = {**start.get(n, {}), 'set': sh['set'], 'pos': p, 'holder': None if start.get(n, {}).get('holder') else start.get(n, {}).get('holder')}
+            start[n] = {**start.get(n, {}), 'set': sh['set'], 'pos': p, 'face': None, 'holder': None if start.get(n, {}).get('holder') else start.get(n, {}).get('holder')}
         for n, v in start.items():
             if v.get('holder') and start.get(v['holder'], {}).get('set') == sh['set']: v['set'] = sh['set']
         starts.append(start); state = copy.deepcopy(start)
+        for n, f in (sh.get('face') or {}).items(): state.setdefault(n, {'set': sh['set']})['face'] = f
         for a in sh.get('act') or []:
             who, verb, o = a[0], a[1], (a[2] if len(a) > 2 else {})
             s_ = state.setdefault(who, {'set': sh['set']}); s_['set'] = sh['set']
-            if verb in ('walk', 'run', 'chase') and 'to' in o: s_['pos'] = o['to']
-            if verb in ('walk', 'run') and 'path' in o: s_['pos'] = o['path'][-1]
+            if verb in ('walk', 'run', 'chase') and 'to' in o: s_['face'] = {'from': s_.get('pos'), 'to': o['to']}; s_['pos'] = o['to']
+            if verb in ('walk', 'run') and 'path' in o:
+                P = o['path']; s_['face'] = {'from': P[-2] if len(P) > 1 else s_.get('pos'), 'to': P[-1]}; s_['pos'] = P[-1]
+            if verb in ('open', 'close'): s_.setdefault('opened', {})[o.get('part', '_')] = {'angle': o.get('angle'), 'axis': o.get('axis'), 'slide': bool(o.get('slide')), 'by': o.get('by')} if verb == 'open' else False
             if verb == 'mood': s_['mood'] = o.get('m')
             if verb == 'wear': s_['look'] = {**s_.get('look', {}), **o.get('look', {})}
             if verb in ('grow', 'shrink'): s_['size'] = o.get('to')
@@ -76,12 +79,12 @@ if os.path.exists('story.json'):
             if verb == 'grab': state[o['obj']] = {**state.get(o['obj'], {}), 'holder': who, 'set': sh['set']}
             if verb == 'give': state[o['obj']] = {**state.get(o['obj'], {}), 'holder': o.get('to'), 'set': sh['set']}
             if verb in ('drop', 'place'): state[o['obj']] = {**state.get(o['obj'], {}), 'holder': None, 'pos': o.get('to', s_.get('pos')), 'set': sh['set']}
-            if verb in ('sit', 'sleep', 'lie'): s_['rest'] = verb
+            if verb in ('sit', 'sleep', 'lie', 'fly', 'swim'): s_['rest'] = verb
             elif verb in ('walk', 'run', 'getUp', 'chase'): s_['rest'] = None
         for n, v in state.items():
-            if v.get('set') == sh['set'] and v.get('pos') is not None: v.setdefault('posBySet', {})[sh['set']] = v['pos']
+            if v.get('set') == sh['set'] and v.get('pos') is not None: v.setdefault('posBySet', {})[sh['set']] = v['pos']; v.setdefault('faceBySet', {})[sh['set']] = v.get('face')
     for i, sh in enumerate(st['shots']):
-        shown = {k: {kk: vv for kk, vv in v.items() if kk != 'posBySet'} for k, v in starts[i].items() if v.get('set') == sh['set']}
+        shown = {k: {kk: vv for kk, vv in v.items() if kk not in ('posBySet', 'faceBySet')} for k, v in starts[i].items() if v.get('set') == sh['set']}
         per_shot[sh['id']] = h(glob_h, json.dumps(sh, sort_keys=True), json.dumps(shown, sort_keys=True), extra)
 else:
     src = open(os.path.join('web', 'shots.js'), encoding='utf-8').read() if os.path.exists(os.path.join('web', 'shots.js')) else ''

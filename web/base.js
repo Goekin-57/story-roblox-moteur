@@ -167,6 +167,7 @@ export const MOODS = {
   terrified: { face: { eye: 'wide', brow: 'worried', mouth: 'scream' }, tremble: 0.7, armsIn: 1, lean: -0.1 },
   surprised: { face: { eye: 'wide', brow: 'up', mouth: 'o' }, lean: -0.08 },
   angry: { face: { eye: 'squint', brow: 'angry', mouth: 'frown' }, lean: 0.1, armsOut: 1 },
+  furious: { face: { eye: 'squint', brow: 'angry', mouth: 'scream' }, lean: 0.16, armsOut: 1, tremble: 0.15 },
   worried: { face: { eye: 'open', brow: 'worried', mouth: 'flat' }, headDown: 0.08 },
   thinking: { face: { eye: 'squint', brow: 'up', mouth: 'flat', look: [0.6, -0.6] }, gesture: 'chin' },
   determined: { face: { eye: 'squint', brow: 'angry', mouth: 'flat' }, lean: 0.06 },
@@ -256,7 +257,7 @@ function posePerso(ch, p) {
       case 'nod': neck.rotation.x += Math.sin(t * 8) * 0.2 * e; break;
       case 'no': neck.rotation.y += Math.sin(t * 9) * 0.35 * e; break;
       case 'clap': L.rotation.x = R.rotation.x = -1.35 * e; { const k = 0.32 + Math.sin(t * 14) * 0.22; L.rotation.z = mix(L.rotation.z, k); R.rotation.z = mix(R.rotation.z, -k); } face.eye = 'happy'; face.mouth = 'bigsmile'; break;
-      case 'hug': L.rotation.x = R.rotation.x = -1.5 * e; L.rotation.z = mix(L.rotation.z, 0.55); R.rotation.z = mix(R.rotation.z, -0.55); break;
+      case 'hug': L.rotation.x = R.rotation.x = -1.5 * e; L.rotation.z = mix(L.rotation.z, 0.42); R.rotation.z = mix(R.rotation.z, -0.42); break;
       case 'cheer': L.rotation.z = mix(L.rotation.z, -2.6 + Math.sin(t * 16) * 0.12); R.rotation.z = mix(R.rotation.z, 2.6 - Math.sin(t * 16) * 0.12); torso.position.y += Math.abs(Math.sin(t * 8)) * 0.08 * e; face.eye = 'happy'; face.mouth = 'bigsmile'; break;
       case 'bow': torso.rotation.x += 0.55 * e; neck.rotation.x += 0.2 * e; break;
       case 'sigh': { const k = Math.sin(Math.min(1, u ?? 0.5) * Math.PI); torso.position.y += 0.05 * k - 0.05 * e; neck.rotation.x += 0.25 * e; face.eye = 'closed'; break; }
@@ -315,7 +316,7 @@ function posePerso(ch, p) {
   }
   ch._posAfter = root.position.y;
   // arms never exactly against the torso sides (coplanar faces flicker)
-  arms[0].rotation.z = Math.min(arms[0].rotation.z, -0.035); arms[1].rotation.z = Math.max(arms[1].rotation.z, 0.035);
+  if (Math.abs(arms[0].rotation.z) < 0.035) arms[0].rotation.z = -0.035; if (Math.abs(arms[1].rotation.z) < 0.035) arms[1].rotation.z = 0.035;
   // ---- v4 reach: aim an arm at a world point (grab, give, open, touch). p.reachR / p.reachL = Vector3, p.reachK = 0..1
   for (const [key, arm] of [['reachR', arms[1]], ['reachL', arms[0]]]) {
     if (!p[key]) continue;
@@ -405,7 +406,7 @@ export function makeChar(o) {
     for (const s of [-1, 1]) { const pnl = box(0.36, 0.95, 0.07, vm, 0.03); pnl.position.set(s * 0.34, 0.62, 0.29); torso.add(pnl); }
   } else if (c.top === 'hoodie') {
     const dk = mat(shade(c.shirt, 0.78));
-    const hood = box(0.95, 0.34, 0.3, shirtMat, 0.03); hood.position.set(0, 0.99, -0.45); torso.add(hood);
+    const hood = box(0.95, 0.34, 0.26, shirtMat, 0.03); hood.position.set(0, 0.99, -0.41); torso.add(hood);
     const pk = box(0.66, 0.3, 0.05, dk, 0.02); pk.position.set(0, 0.3, 0.3); torso.add(pk);
     for (const s of [-1, 1]) { const st = box(0.05, 0.35, 0.04, mat('#f2f2f2')); st.position.set(s * 0.14, 0.92, 0.31); torso.add(st); }
   } else if (c.top === 'overalls') {

@@ -7,7 +7,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 out = sys.argv[1] if len(sys.argv) > 1 else 'video'
 run = lambda *a, **k: subprocess.run(list(a), check=True, **k)
 ids = [s['id'] for s in json.load(open('shots.json'))]
-open('list.txt', 'w').write(''.join(f"file 'shots/{i}.mp4'\n" for i in ids))
+SRC = os.environ.get('SRC', 'shots')  # SRC=previews to assemble the low-resolution preview
+open('list.txt', 'w').write(''.join(f"file '{SRC}/{i}.mp4'\n" for i in ids))
 run('ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', 'joined.mp4')
 D = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', 'joined.mp4'], capture_output=True, text=True).stdout)
 mf = ''

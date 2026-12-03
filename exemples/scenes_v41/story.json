@@ -1,0 +1,622 @@
+{
+ "title": "Scènes de validation V4.1",
+ "seed": 11,
+ "genre": "aventure",
+ "cast": {
+  "mila": {
+   "look": {
+    "hairStyle": "long",
+    "hair": "#5a3418",
+    "top": "hoodie",
+    "shirt": "#e07a9a",
+    "pants": "#2b2f4a"
+   },
+   "hero": true
+  },
+  "jade": {
+   "look": {
+    "hairStyle": "bun",
+    "hair": "#2a1a10",
+    "skin": "#c98654",
+    "shirt": "#3a6ac0",
+    "top": "vest",
+    "vest": "#e8e4dc"
+   }
+  },
+  "noah": {
+   "look": {
+    "hairStyle": "curly",
+    "hair": "#1a1410",
+    "skin": "#8a5a3a",
+    "top": "jacket",
+    "jacket": "#6a3a2a",
+    "shirt": "#f2c14e"
+   },
+   "hero": true
+  },
+  "ombre": {
+   "creature": "monster",
+   "size": 1.15,
+   "look": {
+    "shirt": "#2a2a3a"
+   }
+  },
+  "drako": {
+   "creature": "dragon",
+   "color": "#3aa86a",
+   "size": 1.6
+  },
+  "rex": {
+   "creature": "dog",
+   "color": "#c98a4a"
+  }
+ },
+ "props": {
+  "lanterne": {
+   "type": "lantern"
+  }
+ },
+ "sets": {
+  "salon": {
+   "type": "room",
+   "kind": "living",
+   "time": "golden",
+   "seed": 4
+  },
+  "manoir": {
+   "type": "room",
+   "kind": "living",
+   "time": "night",
+   "seed": 9,
+   "wall": "#8a8478"
+  },
+  "vallee": {
+   "type": "village",
+   "time": "golden",
+   "seed": 6,
+   "life": {
+    "petals": 0.6
+   }
+  }
+ },
+ "audio": {
+  "music": [
+   {
+    "file": "musique_mystere_revelation_115s.mp3",
+    "from": "a1",
+    "to": "c3",
+    "gain": -20
+   }
+  ],
+  "amb": {
+   "salon": {
+    "file": "maison_nuit_horloge_parquet.mp3",
+    "gain": -26
+   },
+   "manoir": {
+    "file": "porte_secours_vent.mp3",
+    "gain": -24
+   },
+   "vallee": {
+    "file": "foret_matin_oiseaux.mp3",
+    "gain": -24
+   }
+  }
+ },
+ "shots": [
+  {
+   "id": "a1",
+   "set": "salon",
+   "dur": 3.2,
+   "tension": 0.1,
+   "pos": {
+    "mila": [
+     -1.6,
+     1.5
+    ],
+    "jade": [
+     1.6,
+     1.2
+    ]
+   },
+   "face": {
+    "mila": "jade",
+    "jade": "mila"
+   },
+   "act": [
+    [
+     "jade",
+     "say",
+     {
+      "at": [
+       0.05,
+       0.55
+      ]
+     }
+    ],
+    [
+     "mila",
+     "mood",
+     {
+      "m": "sad"
+     }
+    ],
+    [
+     "mila",
+     "say",
+     {
+      "at": [
+       0.6,
+       0.95
+      ]
+     }
+    ],
+    [
+     "jade",
+     "gesture",
+     {
+      "g": "reach",
+      "at": [
+       0.3,
+       0.6
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "closeup",
+    {
+     "target": "mila",
+     "yaw": 1.2,
+     "dist": 5.5
+    }
+   ],
+   "qc": {
+    "allow": {
+     "jade": [
+      "back"
+     ]
+    }
+   }
+  },
+  {
+   "id": "a2",
+   "set": "salon",
+   "dur": 2.4,
+   "tension": 0.2,
+   "act": [
+    [
+     "mila",
+     "mood",
+     {
+      "m": "happy",
+      "at": 0.45
+     }
+    ],
+    [
+     "mila",
+     "look",
+     {
+      "at": "jade"
+     }
+    ]
+   ],
+   "cam": [
+    "closeup",
+    {
+     "target": "mila",
+     "yaw": 1.3,
+     "dist": 4
+    }
+   ]
+  },
+  {
+   "id": "a3",
+   "set": "salon",
+   "dur": 3.6,
+   "tension": 0.1,
+   "act": [
+    [
+     "mila",
+     "hug",
+     {
+      "with": "jade",
+      "at": [
+       0.05,
+       0.9
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "orbit",
+    {
+     "target": "mila",
+     "from": -0.4,
+     "to": 0.3,
+     "dist": 8,
+     "height": 1.2
+    }
+   ],
+   "qc": {
+    "allow": {
+     "mila": [
+      "back"
+     ],
+     "jade": [
+      "back"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b1",
+   "set": "manoir",
+   "dur": 3.4,
+   "tension": 0.7,
+   "transition": "dip",
+   "pos": {
+    "noah": [
+     2.5,
+     3
+    ],
+    "lanterne": [
+     2.5,
+     3
+    ]
+   },
+   "face": {
+    "noah": "door"
+   },
+   "act": [
+    [
+     "noah",
+     "grab",
+     {
+      "obj": "lanterne",
+      "at": [
+       0,
+       0.05
+      ]
+     }
+    ],
+    [
+     "noah",
+     "walk",
+     {
+      "to": "door",
+      "at": [
+       0.05,
+       0.95
+      ]
+     }
+    ],
+    [
+     "noah",
+     "mood",
+     {
+      "m": "worried"
+     }
+    ]
+   ],
+   "cam": [
+    "follow",
+    {
+     "target": "noah",
+     "dist": 5.5,
+     "height": 1.4,
+     "tension": 0.7
+    }
+   ],
+   "qc": {
+    "allow": {
+     "noah": [
+      "back"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b2",
+   "set": "manoir",
+   "dur": 2.4,
+   "tension": 0.8,
+   "pos": {
+    "ombre": [
+     3.6,
+     -5.9
+    ]
+   },
+   "act": [
+    [
+     "porte",
+     "open",
+     {
+      "at": [
+       0.15,
+       0.85
+      ]
+     }
+    ],
+    [
+     "noah",
+     "gesture",
+     {
+      "g": "reach",
+      "at": [
+       0,
+       0.3
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "ots",
+    {
+     "target": "noah",
+     "target2": "ombre",
+     "dist": 4,
+     "side": 1.3,
+     "tension": 0.8
+    }
+   ],
+   "qc": {
+    "allow": {
+     "noah": [
+      "back",
+      "faceOut"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b3",
+   "set": "manoir",
+   "dur": 3.0,
+   "tension": 1,
+   "transition": "flash",
+   "face": {
+    "ombre": "noah"
+   },
+   "act": [
+    [
+     "noah",
+     "mood",
+     {
+      "m": "terrified",
+      "at": 0.05
+     }
+    ],
+    [
+     "ombre",
+     "roar",
+     {
+      "at": [
+       0.2,
+       0.9
+      ]
+     }
+    ]
+   ],
+   "events": [
+    [
+     "quake",
+     {
+      "at": [
+       0.2,
+       0.7
+      ],
+      "power": 0.08
+     }
+    ],
+    [
+     "lightning",
+     {
+      "at": [
+       0.15,
+       0.4
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "ots",
+    {
+     "target": "noah",
+     "target2": "ombre",
+     "dist": 5,
+     "side": 2.4,
+     "up": 1.0,
+     "fov": 44,
+     "tension": 1
+    }
+   ],
+   "qc": {
+    "allowCam": [
+     "shake",
+     "fast"
+    ],
+    "allow": {
+     "noah": [
+      "back",
+      "faceOut"
+     ]
+    }
+   }
+  },
+  {
+   "id": "c1",
+   "set": "vallee",
+   "dur": 3.6,
+   "tension": 0.3,
+   "transition": "dip",
+   "pos": {
+    "drako": [
+     -18,
+     14,
+     -14
+    ],
+    "rex": [
+     2,
+     4
+    ],
+    "mila": [
+     0,
+     3
+    ]
+   },
+   "act": [
+    [
+     "drako",
+     "fly",
+     {
+      "path": [
+       [
+        -18,
+        14,
+        -14
+       ],
+       [
+        0,
+        16,
+        -8
+       ],
+       [
+        18,
+        15,
+        -2
+       ]
+      ],
+      "height": 0
+     }
+    ],
+    [
+     "rex",
+     "bark",
+     {
+      "at": [
+       0.5,
+       0.9
+      ]
+     }
+    ],
+    [
+     "mila",
+     "look",
+     {
+      "at": "drako"
+     }
+    ],
+    [
+     "mila",
+     "mood",
+     {
+      "m": "amazed"
+     }
+    ]
+   ],
+   "cam": [
+    "wide",
+    {
+     "target": "mila",
+     "group": [
+      "drako"
+     ],
+     "yaw": 0.5,
+     "height": 3
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "set": "vallee",
+   "dur": 3.4,
+   "tension": 0.6,
+   "act": [
+    [
+     "mila",
+     "grow",
+     {
+      "to": 4,
+      "at": [
+       0.15,
+       0.85
+      ]
+     }
+    ],
+    [
+     "rex",
+     "run",
+     {
+      "to": [
+       6,
+       7
+      ],
+      "at": [
+       0.3,
+       0.9
+      ]
+     }
+    ],
+    [
+     "mila",
+     "mood",
+     {
+      "m": "surprised",
+      "at": 0.1
+     }
+    ]
+   ],
+   "cam": [
+    "low",
+    {
+     "target": "mila",
+     "dist": 16,
+     "height": 0.8,
+     "yaw": 0.3,
+     "fov": 55
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "set": "vallee",
+   "dur": 3.0,
+   "tension": 0.4,
+   "act": [
+    [
+     "mila",
+     "gesture",
+     {
+      "g": "cheer",
+      "at": [
+       0.2,
+       1
+      ]
+     }
+    ],
+    [
+     "rex",
+     "action",
+     {
+      "name": "sit",
+      "at": [
+       0,
+       0.3
+      ]
+     }
+    ]
+   ],
+   "cam": [
+    "aerial",
+    {
+     "target": "mila",
+     "height": 26,
+     "dist": 26,
+     "yaw": -0.5,
+     "drift": 6
+    }
+   ]
+  }
+ ]
+}

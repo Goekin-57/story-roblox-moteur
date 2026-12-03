@@ -110,7 +110,11 @@ if story.get('foley', True):
             g = GAIN.get(typ, -10) - min(18, 20 * np.log10(max(1, ev.get('dist', 4) / 5))) + (3 if ev.get('run') else 0) + (4 * np.log2(max(0.5, ev.get('size', 1))) if typ == 'step' else 0)
             place(sfx, x, s_['start'] + ev['t'], g, 0.7 * ev.get('x', 0)); nf += 1
 mix = voice + music + amb + sfx
-peak = np.abs(mix).max() + 1e-9; mix *= db(-1.2) / peak
+# loudness: aim at about -14 LUFS (TikTok) with a soft limiter, instead of only normalising the peak
+rms = np.sqrt((mix ** 2).mean()) + 1e-9
+mix *= db(-15.5) / rms
+lim = db(-1.2); over = np.abs(mix) > lim * 0.8
+mix[over] = np.sign(mix[over]) * (lim * 0.8 + (lim * 0.2) * np.tanh((np.abs(mix[over]) - lim * 0.8) / (lim * 0.2)))
 import wave
 with wave.open('mix.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(mix, -1, 1) * 32767).astype('<i2').tobytes())

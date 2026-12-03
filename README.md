@@ -28,6 +28,25 @@ python ~/moteur/tools/mix.py && python ~/moteur/tools/subs.py && python ~/moteur
 - Contrôle qualité V4 : en plus des contrôles existants, pieds au sol (flotte / enfoncé), objet tenu resté dans la main, personnage principal figé, téléportation entre deux images, échantillons supplémentaires aux moments clés des actions ; au montage : décodage complet, silences anormaux, sonie (cible -14 LUFS), narration couverte par la vidéo.
 - Remotion évalué : non intégré. Il ajouterait une seconde chaîne de rendu (React + Chromium, environ 3 000 images de plus par vidéo) pour des incrustations que les overlays ASS font déjà dans la même passe ffmpeg, sans coût de rendu.
 
+### 0.1 V4.1 (qualité et optimisation)
+Deux façons d'écrire une histoire, à ne pas mélanger :
+- **Déclaratif (recommandé, toute nouvelle vidéo)** : `story.json` seul. Le moteur sert `web/` lui-même (pas de copie). Étapes : `tools/validate.py` (erreurs explicites, aucune substitution silencieuse : verbe, entité, décor, ancre, type de caméra inconnus = arrêt), `CATALOGUE.md` (liste compacte générée par `tools/catalogue.py` : lire seulement la section utile), puis la chaîne ci-dessus.
+- **Ancien workflow JavaScript** (Quartier, Village, Lanterne…) : `web/shots.js` écrit à la main, une fonction par plan. Toujours rendu à l'identique (cache par fonction de plan) ; ne plus l'utiliser pour une nouvelle histoire.
+
+Ajouts V4.1 :
+- États persistants dans toute l'histoire, même après un changement de décor : tenue, taille, blessures, humeur, objet tenu, transformation, monture, repos (assis, couché, vol, nage), position par décor, **orientation** (un personnage qui a marché vers la porte lui fait encore face au plan suivant) et **objets ouverts** (porte, coffre, tiroir, passage secret restent ouverts jusqu'à `close`).
+- Verbes : chase, lie, help, wear, grow, shrink, injure, heal, transform, mount, dismount, float ; évènements `events` : quake, lightning, flood, collapse ; props : key, ball, box, book, letter, phone, lantern, flower, gift, portal, house, tree, rock, sword ; décors : underwater, void, future, mountain enneigé (`snow`).
+- Animation : anticipation et inertie (`poseBlend`), regard vers celui qui parle, prise en main par cinématique inverse, contacts vérifiés (pieds, objet tenu), câlin et aide à deux, sursaut auto sur la peur, monstres et géants qui rugissent avec le visage (`furious`), synchro labiale si `words.json`.
+- Pièces : la porte du fond est une vraie ouverture avec un couloir sombre derrière (ancre `corridor`) : on peut y cacher une créature qui apparaît à l'ouverture.
+- Caméra `ots` : option `up` (caméra au-dessus de l'épaule).
+- Son : bruitages synthétisés par le moteur (`tools/foley.py`, 42 sons, licence propre/CC0, registre `sons/LICENCES.md`) calés à l'image près sur les pas (surface du décor), portes, objets, chutes, cris d'animaux, évènements ; montage selon `"genre"` (suspense, frisson, emotion, humour, aventure) sans zoom ni transition systématique.
+- Cache par dépendances réelles : un plan n'est refait que si son contenu ou l'état de départ de ce qu'il montre change ; changer un fichier du moteur refait tout.
+- `MERGE=1` (fusion des décors statiques) : gain mesuré d'environ 5 %, donc désactivé par défaut (le rendu est limité par le remplissage des pixels, pas par le nombre d'objets).
+- GitHub Actions : `gh workflow run` ne passe pas ici (GraphQL bloqué) ; lancer par l'API REST :
+  `gh api -X POST repos/Goekin-57/story-roblox-moteur/actions/workflows/render.yml/dispatches -f ref=main -f 'inputs[story]=exemples/demo_v4' -f 'inputs[mode]=preview'`.
+  Le MP4 est dans l'artefact `rendu-preview`/`rendu-final` de l'onglet Actions (le téléchargement de l'artefact depuis une session Claude est bloqué par le proxy). Le dossier `cache/` est gardé entre exécutions par le cache Actions.
+- Exemple de validation : `exemples/scenes_v41/story.json` (émotion, suspense, spectacle).
+
 ## 1. Installation (session vide)
 ```bash
 # Le code complet du moteur est sur GitHub (dépôt privé de Clément) :

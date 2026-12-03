@@ -14,7 +14,7 @@ def ts(t):
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
-words = json.load(open('words.json'))
+words = json.load(open('words.json')) if os.path.exists('words.json') else []
 groups, cur = [], []
 for i, w in enumerate(words):
     if cur:

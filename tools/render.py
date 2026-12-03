@@ -17,7 +17,7 @@ ROOT = os.path.abspath(os.environ.get('PROJ', os.getcwd()))
 FPS = 30
 W, H = int(os.environ.get('RW', 1080)), int(os.environ.get('RH', 1920))
 shots = {s['id']: s for s in json.load(open(os.path.join(ROOT, 'shots.json')))}
-WORDS = json.load(open(os.path.join(ROOT, 'words.json')))
+WORDS = json.load(open(os.path.join(ROOT, 'words.json'))) if os.path.exists(os.path.join(ROOT, 'words.json')) else []
 
 # per-shot colour grading in post
 # grade.json in the story folder: {"shot_id": "ffmpeg filter", ...}

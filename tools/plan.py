@@ -24,7 +24,8 @@ if '--narration' in sys.argv:
     open('narration.txt', 'w', encoding='utf-8').write(''.join(out).strip() + '\n')
     print(''.join(out).strip()); sys.exit(0)
 
-words = json.load(open('words.json', encoding='utf-8'))
+import os
+words = json.load(open('words.json', encoding='utf-8')) if os.path.exists('words.json') else []
 W, widx = [], []
 for k, w in enumerate(words):  # same splitting as the lines (l'agent -> l, agent)
     for t in toks(w['w']):
@@ -39,10 +40,13 @@ for a, b, n in m.get_matching_blocks():
     for k in range(n):
         i = owner[a + k]
         first.setdefault(i, words[widx[b + k]]['start'])
+if not words:  # no narration: every shot uses its own "dur"
+    acc = 0.0
+    for k, sh in enumerate(story['shots']): first[k] = acc; acc += sh.get('dur', 3)
 issues = []
 starts = []
 for i, sh in enumerate(story['shots']):
-    if sh.get('line') and i not in first:
+    if sh.get('line') and i not in first and words:
         issues.append(f"{sh['id']} : texte introuvable dans la narration")
     starts.append(first.get(i))
 starts[0] = 0.0

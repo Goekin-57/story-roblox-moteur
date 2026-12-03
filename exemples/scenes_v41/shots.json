@@ -1,0 +1,65 @@
+[
+ {
+  "id": "a1",
+  "seq": "salon",
+  "start": 0.0,
+  "frames": 96,
+  "dur": 3.2
+ },
+ {
+  "id": "a2",
+  "seq": "salon",
+  "start": 3.2,
+  "frames": 72,
+  "dur": 2.4
+ },
+ {
+  "id": "a3",
+  "seq": "salon",
+  "start": 5.6,
+  "frames": 108,
+  "dur": 3.6
+ },
+ {
+  "id": "b1",
+  "seq": "manoir",
+  "start": 9.2,
+  "frames": 102,
+  "dur": 3.4
+ },
+ {
+  "id": "b2",
+  "seq": "manoir",
+  "start": 12.6,
+  "frames": 72,
+  "dur": 2.4
+ },
+ {
+  "id": "b3",
+  "seq": "manoir",
+  "start": 15.0,
+  "frames": 90,
+  "dur": 3.0
+ },
+ {
+  "id": "c1",
+  "seq": "vallee",
+  "start": 18.0,
+  "frames": 108,
+  "dur": 3.6
+ },
+ {
+  "id": "c2",
+  "seq": "vallee",
+  "start": 21.6,
+  "frames": 102,
+  "dur": 3.4
+ },
+ {
+  "id": "c3",
+  "seq": "vallee",
+  "start": 25.0,
+  "frames": 90,
+  "dur": 3.0
+ }
+]

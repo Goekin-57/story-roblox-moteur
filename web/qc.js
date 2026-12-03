@@ -211,6 +211,7 @@ export function runQC(S, renderer) {
         for (const m of meshes) {
           if (isDescendant(m, sub.root) || soft(m) || !solid(m) || !isBoxG(m.geometry)) continue;
           if (charOf(m)) continue; // touching another character (hug, hand in hand) is fine
+          if (heldBy(m)) continue; // an object held in a hand touches its holder by design
           if (insideOBB(m, c, 0.04)) { hit = [part, m]; break; }
         }
         if (hit) break;
@@ -252,6 +253,7 @@ export function contactQC(S) {
   });
   return out;
 }
+function heldBy(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.heldBy) return p.userData.heldBy; return null; }
 function inCharacter(o) { for (let p = o; p; p = p.parent) if (p.userData && (p.userData.char || p.userData.creature)) return true; return false; }
 // compact signature of every character (position + joints), to find frozen characters and teleports between samples
 export function poseSignature(S) {
