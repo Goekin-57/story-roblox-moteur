@@ -65,10 +65,17 @@ for gi, g in enumerate(groups):
             if KEY.match(re.sub(r"[^\wÀ-ÿ'-]", "", txt)):
                 style += r'\c&HFFFFFF&'
             if k == wi:
-                style += r'\fscx116\fscy116'
+                style += r'\fscx122\fscy122'
             parts.append('{' + style + '}' + txt + '{\\r}' if style else txt)
-        pop = r'\fscx80\fscy80\t(0,100,\fscx100\fscy100)' if wi == 0 else ''
+        # v3: each new group "jumps" in (65 % -> 112 % -> 100 %), the current word is bigger
+        pop = r'\fscx65\fscy65\t(0,80,\fscx112\fscy112)\t(80,160,\fscx100\fscy100)' if wi == 0 else ''
         ev.append(f"Dialogue: 0,{ts(a)},{ts(b)},S,,0,0,0,,{{\\an5\\pos(500,1180){pop}}}" + ' '.join(parts))
+# v3 hook: big title at the top during the first seconds (montage.json {"hook": "..."})
+cfg = json.load(open('montage.json')) if os.path.exists('montage.json') else {}
+if cfg.get('hook'):
+    hook = cfg['hook'].replace('\n', r'\N')
+    ev.insert(0, f"Dialogue: 1,{ts(0.15)},{ts(cfg.get('hookDur', 2.6))},H,,0,0,0,,{{\\an8\\pos(540,290)\\fscx60\\fscy60\\t(0,120,\\fscx108\\fscy108)\\t(120,220,\\fscx100\\fscy100)\\fad(0,250)}}" + hook)
+    head = head.replace('Style: S,', 'Style: H,Archivo Black,118,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,0,0,0,0,100,100,1,0,1,9,5,8,70,70,0,1\nStyle: S,')
 open('subs.ass', 'w').write(head + '\n'.join(ev) + '\n')
 print(len(groups), 'groups,', len(ev), 'events')
 for g in groups[:8]:

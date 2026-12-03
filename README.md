@@ -46,7 +46,26 @@ histoire/
   - `web/textures.js` : textures en 512 px avec une couche d'usure (taches, mouchetis, rayures et éclats sur les matières dures) ; pavés irréguliers, briques et pierres en relief, planches avec clous, herbe et terre plus variées.
   - `web/dress.js` : habillage automatique du sol au premier image de chaque plan. Touffes d'herbe (avec quelques fleurs) sur le sol vert, petits cailloux sur les chemins de terre et le terrain, sur 90 m devant la caméra, jamais sur les haies, toits ou sols intérieurs. Désactiver : `S.dress = false` ; densités : `S.dress = { grass: 1, pebbles: 1, flowers: 1 }` ; exclure un sol : `mesh.userData.noDress = true`.
   - Comparer avec l'ancien rendu : `FX=0` devant `render.py` (désactive la chaîne d'image).
-  - Coût : environ 2 s par image au lieu de 1 s, soit un rendu complet à peu près deux fois plus long.
+  - Coût : environ 1,5 s par image et par processus (anticrénelage FXAA au lieu du MSAA, relief limité aux pavés, briques, pierres et planches), soit environ 40 min de rendu pour 100 s de vidéo avec deux processus.
+- **Personnages v3** (`web/base.js`, tout passe par `perso.pose({...})`, les anciennes options marchent toujours) :
+  - Humeurs (visage + attitude du corps en un mot) : `pose({ t, mood: 'scared' })`. Liste : neutral, happy, smile, sad, crying, scared, terrified, surprised, angry, worried, thinking, determined, tired, suspicious, amazed. `face` reste prioritaire.
+  - Gestes : `pose({ t, gesture: 'scratch', gu: u })`, `gu` va de 0 à 1 sur la durée du geste (entrée, maintien, sortie) ; sans `gu` le geste est tenu. Liste : point, wave, scratch, startle, shrug, facepalm, cover, crossArms, hips, reach, nod, no, clap, hug, cheer, bow, sigh, lookAround, chin, knock, shush.
+  - Regard : `pose({ t, lookAt: vecteur })` : la tête tourne, puis les épaules, et les yeux suivent. `lookAmount` (0 à 1) pour un regard partiel.
+  - Marche : balancement des épaules, inclinaison, tête stable ; `run` pour courir. `walkAlong(perso, points, u)` (helpers.js) fait suivre un chemin courbe et renvoie `dist` : `pose({ t, dist })` pour des pieds qui ne glissent jamais.
+  - Au repos : respiration, transfert de poids et petits mouvements de tête automatiques (`still: true` pour figer).
+  - Tenues : coiffures `messy, short, bun, long, bob, ponytail, pigtails, spiky, curly, afro, bald` ; motifs `pattern: 'stripes' | 'plaid' | 'dots' | 'check'` (couleur 2 = `stripe`) ; hauts `top: 'jacket' | 'hoodie' | 'vest' | 'overalls'` (couleurs `jacket`, `vest`, `overalls`) ; accessoires `backpack`, `scarf`, `tie` (couleurs) ; chapeaux en plus : `beanie`, `straw`, `cowboy` (`hatColor`).
+- `web/crowd.js` : `makeCrowd(scene, { area: [x0, z0, x1, z1], n, seed, walkers: 0.6, avoid: [[x, z, rayon]] })` puis `crowd.update(t)` dans le plan. Figurants variés (`randomLook(seed, surcharges)`), certains marchent en aller-retour, d'autres discutent par deux. Exclus du contrôle qualité et de l'habillage du sol.
+- `web/life.js` (décor vivant) :
+  - vent automatique sur l'herbe, les arbres (`makeTree`) et les forêts (`makeForest`) ; `S.wind = 0` (aucun) à 3 (tempête) ;
+  - particules : `addLife(S, { dust, leaves, petals, fireflies, rain, embers, center, size })`, chaque valeur = densité (1 = normal) ; poussière dans la lumière, feuilles, pétales, lucioles, pluie, braises ;
+  - `lightShaft(S, depuis, vers, { radius, spread, color, opacity })` : rayon de lumière (fenêtre, porte, lune, lanterne), qui s'efface si la caméra s'en approche ;
+  - `puddle(S, x, z, { w, d })` et `mirrorFloor(S, géométrie)` : vrais reflets (flaques, rue mouillée, sol ciré, lac).
+- `tools/montage.py` (appelé par `assemble.sh`, `MONTAGE=0` pour l'éviter) : montage façon TikTok.
+  - Accroche : le premier plan part légèrement zoomé et se pose ; titre d'accroche en gros en haut si `montage.json` contient `"hook"`.
+  - Zooms rapides sur les mots-clés (`keywords.txt`), au plus un toutes les 3,5 s.
+  - Passage au noir très court entre les séquences ; flash blanc sur les plans listés dans `"flash"`.
+  - `montage.json` : `{"hook": "Ce quartier\nn'a AUCUNE sortie", "flash": ["q20"], "zoom": 0.07, "gap": 3.5, "zooms": true, "dips": true}`.
+  - Sous-titres : chaque groupe « saute » à l'apparition, le mot en cours est plus gros.
 - `web/train.js` : primitives (`bx`, `cyl`, `woodMat`) et trains.
 - `web/props.js` : horloges, gares, intérieurs, accessoires.
 - `web/helpers.js` :

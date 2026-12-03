@@ -12,11 +12,17 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
 let TUFT = null, PEBBLE = null, FLOWER = null;
 function geos() {
   if (TUFT) return;
+  // each blade = two crossed thin quads (8 vertices instead of 24 for a box)
   const R = rng(7), parts = [];
   for (let i = 0; i < 6; i++) {
-    const h = 0.12 + R() * 0.16, b = new THREE.BoxGeometry(0.03, h, 0.03); b.translate(0, h / 2, 0);
-    b.rotateZ((R() - 0.5) * 0.7); b.rotateX((R() - 0.5) * 0.7);
-    b.translate((R() - 0.5) * 0.14, 0, (R() - 0.5) * 0.14); parts.push(b);
+    const h = 0.12 + R() * 0.16;
+    for (const ry of [0, Math.PI / 2]) {
+      const b = new THREE.PlaneGeometry(0.035, h); b.translate(0, h / 2, 0); b.rotateY(ry + R() * 0.3);
+      b.rotateZ((R() - 0.5) * 0.7); b.rotateX((R() - 0.5) * 0.7);
+      parts.push(b);
+    }
+    const dx = (R() - 0.5) * 0.14, dz = (R() - 0.5) * 0.14;
+    parts[parts.length - 1].translate(dx, 0, dz); parts[parts.length - 2].translate(dx, 0, dz);
   }
   TUFT = mergeGeometries(parts);
   PEBBLE = new THREE.BoxGeometry(0.11, 0.05, 0.08); PEBBLE.translate(0, 0.02, 0);
@@ -114,7 +120,7 @@ export function dress(S, renderer) {
   }
   const make = (geo, list, name) => {
     if (!list.length) return;
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), list.length);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff', side: geo === TUFT ? THREE.DoubleSide : THREE.FrontSide }), list.length);
     const q = new THREE.Quaternion(), e = new THREE.Euler(), M = new THREE.Matrix4(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
     list.forEach(([x, y, z, rot, s, c], n) => { e.set(0, rot, 0); q.setFromEuler(e); M.compose(P.set(x, y, z), q, Sc.setScalar(s)); m.setMatrixAt(n, M); m.setColorAt(n, c); });
     m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false;

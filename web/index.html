@@ -11,6 +11,7 @@ import { hero } from './helpers.js';
 import { polish } from './look.js';
 import { makeFX } from './fx.js';
 import { dress } from './dress.js';
+import { applyWind, WIND } from './life.js';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1080), H = +(q.get('h') || 1920);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -25,9 +26,10 @@ window.setupShot = (id, words) => {
   const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 9000);
   S = { scene, cam, words: words || [], ctx: {} };
   update = SHOTS[id](S); window.__S = S;
+  if (q.get('detail') === '0') S.detail = false;
   if (S.polish !== false) polish(S, renderer);  // textures, outlines, shadows
   if (!S.subjects) {  // auto-declare every character found in the scene
-    scene.traverse(o => { const ch = o.userData && o.userData.char; if (ch && !ch._qc) { ch._qc = true; hero(S, ch.name, ch, { required: ch.hero }); } });
+    scene.traverse(o => { const ch = o.userData && o.userData.char; if (ch && !ch._qc && !ch.extra) { ch._qc = true; hero(S, ch.name, ch, { required: ch.hero }); } });
   }
   if (q.get('fx') === '0') S.fx = false;
   if (q.get('fxo')) S.fx = { ...(S.fx || {}), ...JSON.parse(q.get('fxo')) };
@@ -36,7 +38,9 @@ window.setupShot = (id, words) => {
 };
 window.frame = (t, d) => {
   update(t, d);
-  if (!S._dressed) { S._dressed = true; if (S.dress !== false && q.get('dress') !== '0') { try { dress(S, renderer); } catch (e) { console.error('dress: ' + e.message); } } }
+  if (!S._dressed) { S._dressed = true; if (S.dress !== false && q.get('dress') !== '0') { try { dress(S, renderer); } catch (e) { console.error('dress: ' + e.message); } }  try { applyWind(S); } catch (e) { console.error('wind: ' + e.message); } }
+  WIND.value = t;
+  if (S.ticks) for (const f of S.ticks) f(t, d);
   FX.render(S); return true;
 };
 window.qc = () => runQC(S, renderer); window.qcData = () => screenData(S); window.qcOpts = () => JSON.parse(JSON.stringify(S.qc || {})); window.__R = renderer; window.grab = (qual = 0.92) => renderer.domElement.toDataURL('image/jpeg', qual);

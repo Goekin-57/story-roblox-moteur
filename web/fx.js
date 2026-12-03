@@ -11,8 +11,8 @@
 import * as THREE from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 export const FX_PRESETS = {
   day: { bloom: 0.22, grade: { contrast: 1.08, sat: 1.08, warm: 0.6, vignette: 0.22 } },
@@ -91,19 +91,20 @@ void main() {
 }`;
 
 const GRADE_FRAG = /* glsl */`
-uniform sampler2D tColor; uniform vec2 px;
+uniform sampler2D tColor; uniform sampler2D tLum; uniform vec2 px;
 uniform float contrast, sat, warm, vignette, sharpen;
 varying vec2 vUv;
+vec3 tm(vec2 uv) { return fxToDisplay(texture2D(tColor, uv).rgb); }
 void main() {
-  vec3 c = texture2D(tColor, vUv).rgb;
-  // mean brightness of the whole frame (smallest mip level): dark frames get a little lift
+  // tone mapping + display encoding are done here (the frame stays HDR until this last pass)
+  vec3 c = tm(vUv);
+  // mean brightness of the whole frame (small target, smallest mip): dark frames get a little lift
   // and a lighter vignette, so night scenes stay readable after the AO and the contrast
-  float avgL = dot(textureLod(tColor, vec2(0.5), 12.0).rgb, vec3(0.2126, 0.7152, 0.0722));
-  float dark = 1.0 - smoothstep(0.06, 0.16, avgL);
-  c *= 1.0 + 0.3 * dark;
+  float avgL = dot(textureLod(tLum, vec2(0.5), 8.0).rgb, vec3(0.2126, 0.7152, 0.0722));
+  float dark = 1.0 - smoothstep(0.08, 0.20, avgL);
+  c *= 1.0 + 0.45 * dark;
   // light unsharp mask: crisper block edges and textures
-  vec3 b = (texture2D(tColor, vUv + vec2(px.x, 0.)).rgb + texture2D(tColor, vUv - vec2(px.x, 0.)).rgb +
-            texture2D(tColor, vUv + vec2(0., px.y)).rgb + texture2D(tColor, vUv - vec2(0., px.y)).rgb) * 0.25;
+  vec3 b = (tm(vUv + vec2(px.x, 0.)) + tm(vUv - vec2(px.x, 0.)) + tm(vUv + vec2(0., px.y)) + tm(vUv - vec2(0., px.y))) * 0.25;
   c = clamp(c + (c - b) * sharpen, 0.0, 1.0);
   // gentle S-curve around mid grey
   // pivot low (0.32) so night and dark interiors keep their shadow detail
@@ -132,19 +133,24 @@ function quad(frag, uniforms) {
 
 export function makeFX(renderer, W, H) {
   const hdr = () => new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType });
-  const sceneRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+  // no MSAA on the HDR target (it doubled the render time in the software GPU): FXAA at the end instead
+  const MSAA = +(new URLSearchParams(location.search).get('msaa') ?? 0);
+  const sceneRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: MSAA });
   sceneRT.depthTexture = new THREE.DepthTexture(W, H); sceneRT.depthTexture.type = THREE.UnsignedIntType;
   const A = hdr(), B = hdr();
-  const ldr = new THREE.WebGLRenderTarget(W, H, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const ldr = new THREE.WebGLRenderTarget(W, H);
+  const fxaa = new FullScreenQuad(new THREE.ShaderMaterial({ ...FXAAShader, uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), depthTest: false, depthWrite: false }));
+  fxaa.material.uniforms.resolution.value.set(1 / W, 1 / H);
+  const lum = new THREE.WebGLRenderTarget(64, 114, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const copyQ = quad('uniform sampler2D tColor; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: null } });
   const aoRT = new THREE.WebGLRenderTarget(W / 2, H / 2);
   const px = new THREE.Vector2(1 / W, 1 / H);
 
   let gtao = null;
   const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.3, 0.45, 1.0);
-  const output = new OutputPass();
   const aoQ = quad(AO_FRAG, { tColor: { value: null }, tAO: { value: aoRT.texture }, tDepth: { value: sceneRT.depthTexture }, near: { value: 0.1 }, far: { value: 1000 }, strength: { value: 1 }, fadeNear: { value: 25 }, fadeFar: { value: 70 } });
   const dofQ = quad(DOF_FRAG, { tColor: { value: null }, tDepth: { value: sceneRT.depthTexture }, near: { value: 0.1 }, far: { value: 1000 }, focus: { value: 5 }, aperture: { value: 10 }, maxCoC: { value: 14 }, px: { value: px } });
-  const gradeQ = quad(GRADE_FRAG, { tColor: { value: ldr.texture }, px: { value: px }, contrast: { value: 1 }, sat: { value: 1 }, warm: { value: 0 }, vignette: { value: 0 }, sharpen: { value: 0 } });
+  let gradeQ = null, lumQ = null; const gradeU = { tColor: { value: null }, tLum: { value: lum.texture }, px: { value: px }, contrast: { value: 1 }, sat: { value: 1 }, warm: { value: 0 }, vignette: { value: 0 }, sharpen: { value: 0 } };
 
   const tmpV = new THREE.Vector3(), tmpP = new THREE.Vector3();
 
@@ -195,8 +201,8 @@ export function makeFX(renderer, W, H) {
         gtao.output = GTAOPass.OUTPUT.Denoise;
       }
       gtao.scene = S.scene; gtao.camera = S.cam;
-      gtao.updateGtaoMaterial({ radius: o.aoRadius || 0.9, distanceExponent: 1.6, thickness: 1.2, scale: 1.0, samples: 12 });
-      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      gtao.updateGtaoMaterial({ radius: o.aoRadius || 0.9, distanceExponent: 1.6, thickness: 1.2, scale: 1.0, samples: 8 });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
     },
     render(S) {
       const o = S._fx;
@@ -233,10 +239,16 @@ export function makeFX(renderer, W, H) {
         renderer.setRenderTarget(A); aoQ.render(renderer); src = A;
       }
       if (o.bloom > 0) { bloom.strength = o.bloom; bloom.threshold = o.bloomThreshold ?? 1.0; bloom.render(renderer, null, src, 0, false); }
-      output.render(renderer, ldr, src);
-      const g = o.grade, u = gradeQ.material.uniforms;
+      if (!gradeQ || gradeQ._exp !== renderer.toneMappingExposure) { // exposure is baked in the tone curve
+        gradeQ = quad(ACES_GLSL(renderer.toneMappingExposure) + GRADE_FRAG, gradeU); gradeQ._exp = renderer.toneMappingExposure;
+        lumQ = quad(ACES_GLSL(renderer.toneMappingExposure) + 'uniform sampler2D tColor; varying vec2 vUv; void main(){ gl_FragColor = vec4(fxToDisplay(texture2D(tColor, vUv).rgb), 1.0); }', { tColor: { value: null } });
+      }
+      lumQ.material.uniforms.tColor.value = src.texture; renderer.setRenderTarget(lum); lumQ.render(renderer);
+      gradeU.tColor.value = src.texture;
+      const g = o.grade, u = gradeU;
       u.contrast.value = g.contrast; u.sat.value = g.sat; u.warm.value = g.warm; u.vignette.value = g.vignette; u.sharpen.value = g.sharpen;
-      renderer.setRenderTarget(null); gradeQ.render(renderer);
+      if (MSAA) { renderer.setRenderTarget(null); gradeQ.render(renderer); }
+      else { renderer.setRenderTarget(ldr); gradeQ.render(renderer); fxaa.material.uniforms.tDiffuse.value = ldr.texture; renderer.setRenderTarget(null); fxaa.render(renderer); }
     },
   };
   return fx;

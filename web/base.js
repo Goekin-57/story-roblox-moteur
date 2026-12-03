@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from './textures.js';
 import { blockGeo, addOutline, OUTLINE_MAT } from './style.js';
 
 // ---------------------------------------------------------------- helpers
@@ -128,6 +129,145 @@ export function faceTex(skin, e) {
   return t;
 }
 
+function shade(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
+
+// ---------------------------------------------------------------- character animation (v3)
+// Moods: face + body attitude in one word. pose({ mood: 'scared' }). p.face still overrides the face.
+export const MOODS = {
+  neutral: { face: {} },
+  happy: { face: { eye: 'happy', brow: 'up', mouth: 'bigsmile' }, bounce: 1 },
+  smile: { face: { eye: 'open', brow: 'neutral', mouth: 'smile' } },
+  sad: { face: { eye: 'open', brow: 'worried', mouth: 'frown', look: [0, 0.5] }, headDown: 0.28, slump: 1 },
+  crying: { face: { eye: 'closed', brow: 'worried', mouth: 'frown', tears: true }, headDown: 0.3, slump: 1, sob: 1 },
+  scared: { face: { eye: 'wide', brow: 'worried', mouth: 'o' }, tremble: 0.35, armsIn: 1 },
+  terrified: { face: { eye: 'wide', brow: 'worried', mouth: 'scream' }, tremble: 0.7, armsIn: 1, lean: -0.1 },
+  surprised: { face: { eye: 'wide', brow: 'up', mouth: 'o' }, lean: -0.08 },
+  angry: { face: { eye: 'squint', brow: 'angry', mouth: 'frown' }, lean: 0.1, armsOut: 1 },
+  worried: { face: { eye: 'open', brow: 'worried', mouth: 'flat' }, headDown: 0.08 },
+  thinking: { face: { eye: 'squint', brow: 'up', mouth: 'flat', look: [0.6, -0.6] }, gesture: 'chin' },
+  determined: { face: { eye: 'squint', brow: 'angry', mouth: 'flat' }, lean: 0.06 },
+  tired: { face: { eye: 'squint', brow: 'neutral', mouth: 'flat' }, headDown: 0.15, tilt: 0.12, slump: 1 },
+  suspicious: { face: { eye: 'squint', brow: 'angry', mouth: 'flat', look: [0.75, 0] }, tilt: -0.1 },
+  amazed: { face: { eye: 'wide', brow: 'up', mouth: 'bigsmile' }, lean: -0.05 },
+};
+// Gestures: pose({ gesture: 'scratch', gu: u }) with u going 0 -> 1 over the gesture (in, hold, out).
+// Without gu the gesture is held. Names: point, wave, scratch, startle, shrug, facepalm, cover (hands on mouth),
+// crossArms, hips, reach, nod, no, clap, hug, cheer, bow, sigh, lookAround, chin (thinking), knock, shush.
+export const GESTURES = ['point', 'wave', 'scratch', 'startle', 'shrug', 'facepalm', 'cover', 'crossArms', 'hips', 'reach', 'nod', 'no', 'clap', 'hug', 'cheer', 'bow', 'sigh', 'lookAround', 'chin', 'knock', 'shush'];
+const sstep = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const _v = new THREE.Vector3();
+function posePerso(ch, p) {
+  const { legs, arms, torso, neck, root, c } = ch;
+  const t = p.t || 0, sd = c.seed || 0;
+  legs.forEach(l => { l.rotation.set(0, 0, 0); });
+  arms.forEach(a => { a.rotation.set(0, 0, 0); });
+  torso.position.y = 1.2; torso.rotation.set(0, 0, 0); neck.rotation.set(0, 0, 0); root.rotation.z = 0;
+  const mood = MOODS[p.mood] || MOODS.neutral;
+  torso.scale.y = 1 + Math.sin(t * 2.2 + sd) * 0.02 + (mood.sob ? Math.max(0, Math.sin(t * 7)) * 0.03 : 0);
+  // ---- locomotion: p.walk / p.run = steps per second, or p.dist = distance walked (feet never slide)
+  const freq = p.run || p.walk;
+  if (freq || p.dist !== undefined) {
+    const run = !!p.run;
+    const ph = p.dist !== undefined ? p.dist / (run ? 3.6 : 2.8) * Math.PI * 2 : t * freq * Math.PI * 2;
+    const sw = run ? 1.0 : 0.62, s = Math.sin(ph);
+    legs[0].rotation.x = s * sw; legs[1].rotation.x = -s * sw;
+    arms[0].rotation.x = -s * (run ? 1.1 : 0.7) - (run ? 0.5 : 0); arms[1].rotation.x = s * (run ? 1.1 : 0.7) - (run ? 0.5 : 0);
+    arms[0].rotation.z = -0.07; arms[1].rotation.z = 0.07;
+    torso.position.y = 1.2 + Math.abs(Math.cos(ph)) * (run ? 0.14 : 0.07);
+    torso.rotation.y = s * (run ? 0.14 : 0.09);           // shoulders counter-rotate the hips
+    torso.rotation.x = run ? 0.2 : 0.05;                  // leans into the walk
+    torso.rotation.z = s * 0.025;
+    neck.rotation.y = -s * 0.07;                          // head stays on target
+    neck.rotation.x = -torso.rotation.x * 0.7 + Math.cos(ph * 2) * 0.025;
+  } else if (!p.still) {
+    // idle: weight shift, small head movements, relaxed arms
+    torso.rotation.z = Math.sin(t * 0.6 + sd) * 0.015;
+    neck.rotation.y = Math.sin(t * 0.37 + sd * 1.3) * 0.05;
+    neck.rotation.x = Math.sin(t * 0.51 + sd * 2.1) * 0.025;
+    arms[0].rotation.z = -0.08 + Math.sin(t * 1.7) * 0.03; arms[1].rotation.z = 0.08 - Math.sin(t * 1.7) * 0.03;
+  }
+  // ---- mood attitude
+  if (mood.headDown) neck.rotation.x += mood.headDown;
+  if (mood.tilt) neck.rotation.z += mood.tilt;
+  if (mood.lean) torso.rotation.x += mood.lean;
+  if (mood.slump) { torso.position.y -= 0.04; arms[0].rotation.z += 0.05; arms[1].rotation.z -= 0.05; }
+  if (mood.armsIn && !freq) { arms[0].rotation.x = -0.5; arms[1].rotation.x = -0.5; arms[0].rotation.z = 0.25; arms[1].rotation.z = -0.25; }
+  if (mood.armsOut && !freq) { arms[0].rotation.z = -0.25; arms[1].rotation.z = 0.25; }
+  if (mood.tremble) root.rotation.z = Math.sin(t * 38) * 0.012 * mood.tremble;
+  if (mood.bounce && !freq) torso.position.y += Math.abs(Math.sin(t * 4)) * 0.03;
+  // ---- legacy options (still supported)
+  if (p.armsUp) { const k = p.armsUp; arms[0].rotation.z = -2.6 * k + Math.sin(t * 18) * 0.15 * k; arms[1].rotation.z = 2.6 * k - Math.sin(t * 18) * 0.15 * k; }
+  if (p.wave) { arms[1].rotation.z = 2.5 + Math.sin(t * 9) * 0.35; }
+  if (p.point) { arms[1].rotation.z = 2.3 * p.point; arms[1].rotation.x = -0.6 * p.point; }
+  if (p.pointFwd) { arms[1].rotation.x = -1.4 * p.pointFwd; }
+  if (p.hatAdjust) { arms[0].rotation.z = -2.9 * p.hatAdjust; arms[0].rotation.x = -0.2; }
+  if (p.chin) { arms[1].rotation.x = -2.2 * p.chin; arms[1].rotation.z = 0.5 * p.chin; }
+  if (p.knit) {
+    for (const [i, a] of arms.entries()) { a.rotation.x = -1.05 + Math.sin(t * p.knit * 2 + i * Math.PI) * 0.12; a.rotation.z = (i ? 0.35 : -0.35); }
+  }
+  if (p.sit) { legs.forEach(l => l.rotation.x = -1.5); }
+  if (p.shake) { root.rotation.z = Math.sin(t * 40) * 0.03 * p.shake; }
+  // ---- gestures
+  const g = p.gesture || mood.gesture;
+  const face = {};
+  if (g) {
+    const u = p.gu;
+    const e = u === undefined ? 1 : sstep(0, 0.18, u) * (1 - sstep(0.82, 1, u));
+    const L = arms[0], R = arms[1], mix = (a, v) => a + (v - a) * e;
+    switch (g) {
+      case 'point': R.rotation.z = mix(R.rotation.z, 0.2); R.rotation.x = mix(R.rotation.x, -1.5); break;
+      case 'wave': R.rotation.z = mix(R.rotation.z, 2.5 + Math.sin(t * 9) * 0.35); break;
+      case 'scratch': R.rotation.x = mix(R.rotation.x, -2.75 + Math.sin(t * 14) * 0.1); R.rotation.z = mix(R.rotation.z, 0.3); neck.rotation.z += 0.15 * e; face.brow = 'worried'; face.mouth = 'flat'; break;
+      case 'startle': { const k = e * (1 + 0.25 * Math.exp(-((u ?? 0.3) - 0.2) * 12)); L.rotation.z = mix(L.rotation.z, -1.5); R.rotation.z = mix(R.rotation.z, 1.5); L.rotation.x = R.rotation.x = -0.7 * e; torso.rotation.x -= 0.2 * k; torso.position.y += 0.1 * e; face.eye = 'wide'; face.brow = 'up'; face.mouth = 'o'; break; }
+      case 'shrug': L.rotation.z = mix(L.rotation.z, -0.55); R.rotation.z = mix(R.rotation.z, 0.55); L.rotation.x = R.rotation.x = -0.7 * e; torso.position.y += 0.06 * e; neck.rotation.z += 0.18 * e; face.brow = 'up'; face.mouth = 'flat'; break;
+      case 'facepalm': R.rotation.x = mix(R.rotation.x, -2.55); R.rotation.z = mix(R.rotation.z, -0.35); neck.rotation.x += 0.3 * e; face.eye = 'closed'; break;
+      case 'cover': L.rotation.x = R.rotation.x = -2.0 * e; L.rotation.z = mix(L.rotation.z, 0.55); R.rotation.z = mix(R.rotation.z, -0.55); face.eye = 'wide'; face.brow = 'worried'; break;
+      case 'crossArms': L.rotation.x = R.rotation.x = -1.25 * e; L.rotation.z = mix(L.rotation.z, 0.75); R.rotation.z = mix(R.rotation.z, -0.75); break;
+      case 'hips': L.rotation.z = mix(L.rotation.z, -0.6); R.rotation.z = mix(R.rotation.z, 0.6); L.rotation.x = R.rotation.x = 0.25 * e; break;
+      case 'reach': L.rotation.x = R.rotation.x = -1.45 * e; L.rotation.z = mix(L.rotation.z, 0.1); R.rotation.z = mix(R.rotation.z, -0.1); torso.rotation.x += 0.1 * e; break;
+      case 'nod': neck.rotation.x += Math.sin(t * 8) * 0.2 * e; break;
+      case 'no': neck.rotation.y += Math.sin(t * 9) * 0.35 * e; break;
+      case 'clap': L.rotation.x = R.rotation.x = -1.35 * e; { const k = 0.32 + Math.sin(t * 14) * 0.22; L.rotation.z = mix(L.rotation.z, k); R.rotation.z = mix(R.rotation.z, -k); } face.eye = 'happy'; face.mouth = 'bigsmile'; break;
+      case 'hug': L.rotation.x = R.rotation.x = -1.5 * e; L.rotation.z = mix(L.rotation.z, 0.55); R.rotation.z = mix(R.rotation.z, -0.55); break;
+      case 'cheer': L.rotation.z = mix(L.rotation.z, -2.6 + Math.sin(t * 16) * 0.12); R.rotation.z = mix(R.rotation.z, 2.6 - Math.sin(t * 16) * 0.12); torso.position.y += Math.abs(Math.sin(t * 8)) * 0.08 * e; face.eye = 'happy'; face.mouth = 'bigsmile'; break;
+      case 'bow': torso.rotation.x += 0.55 * e; neck.rotation.x += 0.2 * e; break;
+      case 'sigh': { const k = Math.sin(Math.min(1, u ?? 0.5) * Math.PI); torso.position.y += 0.05 * k - 0.05 * e; neck.rotation.x += 0.25 * e; face.eye = 'closed'; break; }
+      case 'lookAround': neck.rotation.y += Math.sin(t * 1.6) * 0.85 * e; break;
+      case 'chin': R.rotation.x = mix(R.rotation.x, -2.2); R.rotation.z = mix(R.rotation.z, 0.5); break;
+      case 'knock': R.rotation.x = mix(R.rotation.x, -1.7 + Math.max(0, Math.sin(t * 12)) * 0.35); break;
+      case 'shush': R.rotation.x = mix(R.rotation.x, -2.45); R.rotation.z = mix(R.rotation.z, -0.3); face.mouth = 'o'; break;
+    }
+  }
+  // ---- look at a point (head first, then shoulders; the eyes follow)
+  if (p.lookAt) {
+    root.updateMatrixWorld();
+    root.worldToLocal(_v.copy(p.lookAt));
+    const hy = 1.2 + 1.15 + 0.55;
+    let yaw = Math.atan2(_v.x, _v.z), pitch = Math.atan2(_v.y - hy, Math.hypot(_v.x, _v.z));
+    const k = p.lookAmount ?? 1; yaw *= k; pitch *= k;
+    const body = Math.sign(yaw) * Math.max(0, Math.abs(yaw) - 0.9);
+    torso.rotation.y += Math.max(-0.6, Math.min(0.6, body));
+    neck.rotation.y += Math.max(-0.9, Math.min(0.9, yaw - torso.rotation.y));
+    neck.rotation.x += Math.max(-0.5, Math.min(0.45, -pitch));
+    const q = x => Math.round(Math.max(-1, Math.min(1, x)) * 4) / 4;
+    face.look = [q((yaw - neck.rotation.y - torso.rotation.y) * 1.5), q(-pitch * 0.8)];
+  }
+  if (p.lookYaw !== undefined) neck.rotation.y = p.lookYaw;
+  if (p.lookUp) neck.rotation.x = -p.lookUp;
+  if (p.tilt) neck.rotation.z = p.tilt;
+  // ---- face: mood < gesture < explicit p.face
+  const base = { ...mood.face, ...face, ...(p.face || {}) };
+  if (p.talk) {
+    const k = Math.sin(t * 22) + Math.sin(t * 13.7);
+    if (k > 0.3) base.mouth = p.talkMouth || 'talk';
+  }
+  const blinkPh = (t + sd * 0.37) % 3.3;
+  // blinking is opt-in (p.blink): random blinks were landing on close-ups and short shots
+  if (p.blink && blinkPh < 0.12 && !base.eye) base.eye = 'closed';
+  const key = JSON.stringify(base);
+  if (key !== ch._last) { ch._last = key; ch.setFace(base); }
+}
+
 // ---------------------------------------------------------------- characters
 export function makeChar(o) {
   const c = {
@@ -139,7 +279,24 @@ export function makeChar(o) {
   const skinM = mat(c.skin), shirtM = mat(c.shirt), pantsM = mat(c.pants), shoeM = mat(c.shoes), hairM = mat(c.hair);
 
   let shirtMat = shirtM;
-  if (c.stripe) {
+  // v3 clothing patterns: c.pattern = 'stripes' | 'plaid' | 'dots' | 'check' (c.stripe = second colour)
+  if (c.pattern && c.pattern !== 'stripes') {
+    const c2 = c.stripe || '#ffffff';
+    shirtMat = new THREE.MeshLambertMaterial({
+      map: canvasTex(128, 128, (g, W, H) => {
+        g.fillStyle = c.shirt; g.fillRect(0, 0, W, H);
+        if (c.pattern === 'plaid') {
+          g.globalAlpha = 0.45; g.fillStyle = c2; for (let k = 0; k < W; k += 32) { g.fillRect(k, 0, 12, H); g.fillRect(0, k, W, 12); }
+          g.globalAlpha = 0.35; g.fillStyle = '#000'; for (let k = 16; k < W; k += 32) { g.fillRect(k, 0, 3, H); g.fillRect(0, k, W, 3); }
+        } else if (c.pattern === 'dots') {
+          g.fillStyle = c2; for (let y = 0; y < H; y += 24) for (let x = (y / 24) % 2 * 12; x < W; x += 24) { g.beginPath(); g.arc(x + 6, y + 6, 5, 0, 7); g.fill(); }
+        } else if (c.pattern === 'check') {
+          g.fillStyle = c2; for (let y = 0; y < H; y += 32) for (let x = (y / 32) % 2 * 32; x < W; x += 64) g.fillRect(x, y, 32, 32);
+        }
+      }),
+    });
+  }
+  if (c.stripe && (!c.pattern || c.pattern === 'stripes')) {
     shirtMat = new THREE.MeshLambertMaterial({
       map: canvasTex(64, 64, (g, W, H) => {
         g.fillStyle = c.shirt; g.fillRect(0, 0, W, H);
@@ -165,10 +322,41 @@ export function makeChar(o) {
     });
   }
   if (c.apron) { const a = box(0.8, 0.9, 0.05, mat('#ffffff'), 0.03); a.position.set(0, 0.4, 0.3); torso.add(a); }
+  // v3 tops and accessories: c.top = 'jacket' (c.jacket colour) | 'hoodie' | 'overalls' (c.overalls) | 'vest' (c.vest)
+  // c.backpack, c.scarf, c.tie = colour
+  const sleeveMat = c.top === 'jacket' ? mat(c.jacket || '#3a4a6a') : shirtMat;
+  if (c.top === 'jacket') {
+    const jm = mat(c.jacket || '#3a4a6a');
+    for (const s of [-1, 1]) { const pnl = box(0.4, 1.17, 0.08, jm, 0.03); pnl.position.set(s * 0.33, 0.575, 0.29); torso.add(pnl); }
+    const bk = box(1.08, 1.17, 0.08, jm, 0.03); bk.position.set(0, 0.575, -0.29); torso.add(bk);
+    for (const s of [-1, 1]) { const col = box(0.3, 0.12, 0.6, jm, 0.03); col.position.set(s * 0.36, 1.13, 0.02); col.rotation.z = s * 0.3; torso.add(col); }
+  } else if (c.top === 'vest') {
+    const vm = mat(c.vest || '#5a3a2a');
+    for (const s of [-1, 1]) { const pnl = box(0.36, 0.95, 0.07, vm, 0.03); pnl.position.set(s * 0.34, 0.62, 0.29); torso.add(pnl); }
+  } else if (c.top === 'hoodie') {
+    const dk = mat(shade(c.shirt, 0.78));
+    const hood = box(0.95, 0.4, 0.32, shirtMat, 0.03); hood.position.set(0, 1.12, -0.36); torso.add(hood);
+    const pk = box(0.66, 0.3, 0.05, dk, 0.02); pk.position.set(0, 0.3, 0.3); torso.add(pk);
+    for (const s of [-1, 1]) { const st = box(0.05, 0.35, 0.04, mat('#f2f2f2')); st.position.set(s * 0.14, 0.92, 0.31); torso.add(st); }
+  } else if (c.top === 'overalls') {
+    const om = mat(c.overalls || '#3b5f9a');
+    const bib = box(0.62, 0.55, 0.06, om, 0.03); bib.position.set(0, 0.62, 0.3); torso.add(bib);
+    const low = box(1.06, 0.36, 0.6, om, 0.03); low.position.set(0, 0.16, 0); torso.add(low);
+    for (const s of [-1, 1]) { const st = box(0.14, 0.6, 0.62, om); st.position.set(s * 0.3, 0.88, 0); torso.add(st); const bt = box(0.1, 0.1, 0.04, mat('#e8c64a')); bt.position.set(s * 0.22, 0.86, 0.34); torso.add(bt); }
+  }
+  if (c.tie) { const tm = mat(c.tie); const knot = box(0.16, 0.14, 0.05, tm); knot.position.set(0, 1.05, 0.3); torso.add(knot); const tie = box(0.18, 0.7, 0.04, tm, 0.02); tie.position.set(0, 0.62, 0.3); torso.add(tie); }
+  if (c.scarf) { const sm = mat(c.scarf); const sc = box(1.12, 0.24, 0.66, sm, 0.03); sc.position.set(0, 1.12, 0); torso.add(sc); const end = box(0.22, 0.55, 0.08, sm, 0.03); end.position.set(0.24, 0.8, 0.33); end.rotation.z = 0.1; torso.add(end); }
+  if (c.backpack) {
+    const bm = mat(c.backpack), bd = mat(shade(c.backpack, 0.75));
+    const bp = box(0.82, 0.92, 0.36, bm, OL); bp.position.set(0, 0.6, -0.48); torso.add(bp);
+    const fl = box(0.84, 0.3, 0.38, bd, 0.03); fl.position.set(0, 1.0, -0.48); torso.add(fl);
+    const pk = box(0.56, 0.32, 0.1, bd, 0.03); pk.position.set(0, 0.36, -0.69); torso.add(pk);
+    for (const s of [-1, 1]) { const st = box(0.12, 1.05, 0.05, bd); st.position.set(s * 0.3, 0.6, 0.3); torso.add(st); }
+  }
   const arms = [];
   for (const s of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(s * 0.74, 1.05, 0);
-    const a = box(0.42, 1.0, 0.46, shirtMat, OL); a.position.y = -0.42; p.add(a);
+    const a = box(0.42, 1.0, 0.46, sleeveMat, OL); a.position.y = -0.42; p.add(a);
     const h = box(0.4, 0.26, 0.44, skinM, OL); h.position.y = -1.03; p.add(h);
     torso.add(p); arms.push(p);
   }
@@ -196,6 +384,39 @@ export function makeChar(o) {
   } else if (c.hairStyle === 'short') {
     const top = box(1.06, 0.2, 1.06, hairM, OL); top.position.y = 0.55; hairG.add(top);
     const back = box(1.06, 0.5, 0.16, hairM, OL); back.position.set(0, 0.3, -0.48); hairG.add(back);
+  }
+  else if (c.hairStyle === 'long' || c.hairStyle === 'bob') {
+    const long = c.hairStyle === 'long';
+    const top = box(1.08, 0.26, 1.08, hairM, OL); top.position.y = 0.56; hairG.add(top);
+    const back = box(1.1, long ? 1.45 : 0.85, 0.24, hairM, OL); back.position.set(0, long ? -0.1 : 0.18, -0.48); hairG.add(back);
+    for (const s of [-1, 1]) { const side = box(0.14, long ? 1.2 : 0.75, 0.9, hairM, 0.03); side.position.set(s * 0.54, long ? 0.0 : 0.2, -0.04); hairG.add(side); }
+    const fr = box(1.08, 0.24, 0.2, hairM, OL); fr.position.set(-0.08, 0.42, 0.48); fr.rotation.z = 0.08; hairG.add(fr);
+  } else if (c.hairStyle === 'ponytail' || c.hairStyle === 'pigtails') {
+    const top = box(1.08, 0.24, 1.08, hairM, OL); top.position.y = 0.56; hairG.add(top);
+    const back = box(1.08, 0.75, 0.2, hairM, OL); back.position.set(0, 0.22, -0.48); hairG.add(back);
+    const fr = box(1.08, 0.2, 0.18, hairM, OL); fr.position.set(0, 0.44, 0.48); hairG.add(fr);
+    const tails = c.hairStyle === 'ponytail' ? [[0, -0.66]] : [[-0.58, -0.25], [0.58, -0.25]];
+    for (const [x, z] of tails) {
+      const tie = box(0.2, 0.14, 0.2, mat(c.hairTie || '#e0405a')); tie.position.set(x, 0.42, z); hairG.add(tie);
+      const tl = box(0.3, 0.85, 0.3, hairM, OL); tl.position.set(x * 1.08, -0.05, z * 1.05); tl.rotation.x = x ? 0 : 0.18; tl.rotation.z = x ? -Math.sign(x) * 0.2 : 0; hairG.add(tl);
+    }
+  } else if (c.hairStyle === 'spiky') {
+    const top = box(1.06, 0.2, 1.06, hairM, OL); top.position.y = 0.55; hairG.add(top);
+    const back = box(1.06, 0.5, 0.16, hairM, OL); back.position.set(0, 0.3, -0.48); hairG.add(back);
+    for (let i = 0; i < 11; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42 + hr() * 0.2, 4), hairM);
+      sp.position.set(-0.4 + (i % 4) * 0.27 + hr() * 0.05, 0.78, -0.38 + Math.floor(i / 4) * 0.38); sp.rotation.set(-0.3 + hr() * 0.25, hr(), (hr() - 0.5) * 0.4); hairG.add(sp);
+    }
+  } else if (c.hairStyle === 'curly' || c.hairStyle === 'afro') {
+    const big = c.hairStyle === 'afro' ? 1.35 : 1;
+    for (let i = 0; i < (big > 1 ? 34 : 22); i++) {
+      const a = hr() * Math.PI * 2, rr = 0.42 * big + hr() * 0.1, y = 0.45 + hr() * 0.5 * big;
+      const z = Math.sin(a) * rr; if (z > 0.35 && y < 0.62) continue; // keep the face free
+      const b = box(0.34, 0.3, 0.34, hairM, 0.03); b.position.set(Math.cos(a) * rr, y, z); b.rotation.set(hr(), hr(), hr()); hairG.add(b);
+    }
+    const cap = box(1.08 * Math.min(big, 1.2), 0.32, 1.08 * Math.min(big, 1.2), hairM, OL); cap.position.y = 0.6 + (big - 1) * 0.3; hairG.add(cap);
+  } else if (c.hairStyle === 'bald') {
+    // nothing: the head shows
   }
   if (c.glasses) {
     const gm = mat(c.glassesColor || '#c03030');
@@ -227,6 +448,23 @@ export function makeChar(o) {
     const v = box(0.9, 0.06, 0.4, mat('#1d3d90'), 0.03); v.position.set(0, -0.12, 0.66); hat.add(v);
     const badge = box(0.24, 0.16, 0.04, mat('#ffd23a')); badge.position.set(0, 0.03, 0.54); hat.add(badge);
   }
+  else if (c.hat === 'beanie') {
+    const hm = mat(c.hatColor || '#c0303a');
+    const b = box(1.1, 0.5, 1.1, hm, OL); b.position.y = 0.12; hat.add(b);
+    const band = box(1.14, 0.18, 1.14, mat(shade(c.hatColor || '#c0303a', 0.75)), 0.03); band.position.y = -0.1; hat.add(band);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat('#f4f0e8')); pom.position.y = 0.48; hat.add(pom);
+  } else if (c.hat === 'straw') {
+    const sm = surface('fabric', { color: '#e2c27a', tile: 0.3 });
+    const brim = box(1.7, 0.06, 1.7, sm, OL); brim.position.y = -0.02; hat.add(brim);
+    const cr = box(0.95, 0.42, 0.95, sm, OL); cr.position.y = 0.22; hat.add(cr);
+    const band = box(0.99, 0.12, 0.99, mat(c.hatColor || '#b03a2a')); band.position.y = 0.08; hat.add(band);
+  } else if (c.hat === 'cowboy') {
+    const hm = mat(c.hatColor || '#7a5232');
+    const brim = box(1.75, 0.07, 1.4, hm, OL); brim.position.y = 0.0; hat.add(brim);
+    for (const s of [-1, 1]) { const up = box(0.2, 0.18, 1.4, hm, 0.03); up.position.set(s * 0.86, 0.09, 0); up.rotation.z = -s * 0.5; hat.add(up); }
+    const cr = box(0.9, 0.55, 0.95, hm, OL); cr.position.y = 0.3; hat.add(cr);
+    const dent = box(0.5, 0.1, 0.7, mat(shade(c.hatColor || '#7a5232', 0.8))); dent.position.y = 0.58; hat.add(dent);
+  }
   if (c.hat) hairG.visible = false;
   if (c.hat) { const hb = box(1.06, 0.5, 0.16, hairM, OL); hb.position.set(0, 0.85, -0.47); neck.add(hb); for (const s of [-1, 1]) { const sb = box(0.1, 0.35, 0.5, hairM); sb.position.set(s * 0.52, 0.9, -0.15); neck.add(sb); } }
 
@@ -236,54 +474,7 @@ export function makeChar(o) {
     // the face and the hair are attached to the neck and would end up buried inside the head.
     setHeadScale(k) { neck.scale.setScalar(k); },
     setFace(e) { this.expr = e; faceM.map = faceTex(c.skin, { mustache: c.mustache, beard: c.beard, ...e }); faceM.needsUpdate = true; },
-    pose(p = {}) {
-      const t = p.t || 0;
-      // reset
-      legs.forEach(l => { l.rotation.set(0, 0, 0); });
-      arms.forEach(a => { a.rotation.set(0, 0, 0); });
-      torso.position.y = 1.2; torso.rotation.set(0, 0, 0); neck.rotation.set(0, 0, 0);
-      const breathe = Math.sin(t * 2.2 + (c.seed || 0)) * 0.02;
-      torso.scale.y = 1 + breathe;
-      if (p.walk) {
-        const ph = t * p.walk * Math.PI * 2;
-        legs[0].rotation.x = Math.sin(ph) * 0.7; legs[1].rotation.x = -Math.sin(ph) * 0.7;
-        arms[0].rotation.x = -Math.sin(ph) * 0.8; arms[1].rotation.x = Math.sin(ph) * 0.8;
-        torso.position.y = 1.2 + Math.abs(Math.cos(ph)) * 0.12;
-      } else {
-        arms[0].rotation.z = -0.08 + Math.sin(t * 1.7) * 0.03; arms[1].rotation.z = 0.08 - Math.sin(t * 1.7) * 0.03;
-      }
-      if (p.armsUp) { const k = p.armsUp; arms[0].rotation.z = -2.6 * k + Math.sin(t * 18) * 0.15 * k; arms[1].rotation.z = 2.6 * k - Math.sin(t * 18) * 0.15 * k; }
-      if (p.wave) { arms[1].rotation.z = 2.5 + Math.sin(t * 9) * 0.35; }
-      if (p.point) { arms[1].rotation.z = 2.3 * p.point; arms[1].rotation.x = -0.6 * p.point; }
-      if (p.pointFwd) { arms[1].rotation.x = -1.4 * p.pointFwd; }
-      if (p.hatAdjust) { arms[0].rotation.z = -2.9 * p.hatAdjust; arms[0].rotation.x = -0.2; }
-      if (p.chin) { arms[1].rotation.x = -2.2 * p.chin; arms[1].rotation.z = 0.5 * p.chin; }
-      if (p.knit) {
-        for (const [i, a] of arms.entries()) {
-          a.rotation.x = -1.05 + Math.sin(t * p.knit * 2 + i * Math.PI) * 0.12;
-          a.rotation.z = (i ? 0.35 : -0.35);
-        }
-      }
-      if (p.sit) {
-        legs.forEach(l => l.rotation.x = -1.5);
-        torso.position.y = 1.2 - 0.0;
-      }
-      if (p.shake) { root.rotation.z = Math.sin(t * 40) * 0.03 * p.shake; }
-      if (p.lookYaw !== undefined) neck.rotation.y = p.lookYaw;
-      if (p.lookUp) neck.rotation.x = -p.lookUp;
-      if (p.tilt) neck.rotation.z = p.tilt;
-      // blinking + talking
-      const base = { ...(p.face || {}) };
-      if (p.talk) {
-        const k = Math.sin(t * 22) + Math.sin(t * 13.7);
-        if (k > 0.3) base.mouth = p.talkMouth || 'talk';
-      }
-      const blinkPh = (t + (c.seed || 0) * 0.37) % 3.3;
-      // blinking is opt-in (p.blink): random blinks were landing on close-ups and short shots
-      if (p.blink && blinkPh < 0.12 && !base.eye) base.eye = 'closed';
-      const key = JSON.stringify(base);
-      if (key !== this._last) { this._last = key; this.setFace(base); }
-    },
+    pose(p = {}) { posePerso(this, p); },
   };
   ch.name = c.name || 'Personnage'; ch.hero = !!c.hero; root.userData.char = ch;
   ch.setFace({});
@@ -502,7 +693,7 @@ export function makeTree(r = R, s = 1) {
   for (let i = 0; i < 6; i++) {
     const sz = 1.0 + r() * 0.7;
     const b = box(sz, sz, sz, mat(pick(greens, r)), 0.06);
-    b.position.set((r() - 0.5) * 1.3, 2.0 + r() * 1.2, (r() - 0.5) * 1.3); b.rotation.y = r(); g.add(b);
+    b.position.set((r() - 0.5) * 1.3, 2.0 + r() * 1.2, (r() - 0.5) * 1.3); b.rotation.y = r(); b.userData.foliage = true; g.add(b);
   }
   g.scale.setScalar(s);
   return g;

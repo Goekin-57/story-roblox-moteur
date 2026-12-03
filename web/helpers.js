@@ -105,3 +105,17 @@ export function lineSide(cam, a, b) {
   const A = V(a), B = V(b), d = B.sub(A), c = cam.position.clone().sub(A);
   return Math.sign(d.x * c.z - d.z * c.x) || 1;
 }
+
+// v3: walk a character along a path (list of points, curved through them).
+// u = 0 -> 1 over the walk. Returns the distance walked: pass it to pose({ dist }) so the feet never slide.
+//   const { dist } = walkAlong(noah, [V(0,0,0), V(3,0,-2), V(6,0,-2)], u); noah.pose({ t, dist, mood: 'worried' });
+const _walkCache = new WeakMap();
+export function walkAlong(ch, points, u, { ground = null } = {}) {
+  let curve = _walkCache.get(points);
+  if (!curve) { curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'); _walkCache.set(points, curve); }
+  const k = Math.min(1, Math.max(0, u));
+  const p = curve.getPointAt(k), tg = curve.getTangentAt(Math.min(0.999, Math.max(0.001, k)));
+  ch.root.position.set(p.x, ground ? ground(p.x, p.z) : p.y, p.z);
+  ch.root.rotation.y = Math.atan2(tg.x, tg.z);
+  return { dist: k * curve.getLength(), pos: p };
+}

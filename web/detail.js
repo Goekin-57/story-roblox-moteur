@@ -7,34 +7,51 @@
 // Opt out: S.detail = false (whole shot), material.userData.noDetail = true, or object.userData.noDetail = true.
 import * as THREE from 'three';
 
+// one small tileable 3D noise texture replaces procedural noise: 2 texture reads instead of ~30 hashes per pixel
+let NOISE_TEX = null;
+function noiseTex() {
+  if (NOISE_TEX) return NOISE_TEX;
+  const N = 32, data = new Uint8Array(N * N * N); let s = 12345;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const base = new Float32Array(N * N * N).map(r);
+  // two octaves baked in (smooth + finer), wrapped so the texture tiles
+  const at = (x, y, z) => base[((z + N) % N) * N * N + ((y + N) % N) * N + ((x + N) % N)];
+  for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0; for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) v += at(x + dx, y + dy, z + dz);
+    data[z * N * N + y * N + x] = Math.round((v / 27 * 0.7 + at(x, y, z) * 0.3) * 255);
+  }
+  // stretch contrast (averaging flattens it)
+  let lo = 255, hi = 0; for (const v of data) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (let i = 0; i < data.length; i++) data[i] = Math.round((data[i] - lo) / (hi - lo) * 255);
+  NOISE_TEX = new THREE.Data3DTexture(data, N, N, N);
+  NOISE_TEX.format = THREE.RedFormat; NOISE_TEX.minFilter = NOISE_TEX.magFilter = THREE.LinearFilter;
+  NOISE_TEX.wrapS = NOISE_TEX.wrapT = NOISE_TEX.wrapR = THREE.RepeatWrapping; NOISE_TEX.needsUpdate = true;
+  return NOISE_TEX;
+}
 const NOISE = /* glsl */`
 varying vec3 vDetailPos;
 uniform float uDetAmp, uDetBump, uDetBig;
-float dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float dNoise(vec3 x) {
-  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(dHash(i), dHash(i + vec3(1,0,0)), f.x), mix(dHash(i + vec3(0,1,0)), dHash(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(dHash(i + vec3(0,0,1)), dHash(i + vec3(1,0,1)), f.x), mix(dHash(i + vec3(0,1,1)), dHash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}`;
+uniform sampler3D uDetNoise;
+float dNoise(vec3 x) { return texture(uDetNoise, x / 32.0).r; }`;
 
 function inject(m, o) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
-    sh.uniforms.uDetAmp = { value: o.amp }; sh.uniforms.uDetBump = { value: o.bump }; sh.uniforms.uDetBig = { value: o.big };
+    sh.uniforms.uDetNoise = { value: noiseTex() }; sh.uniforms.uDetAmp = { value: o.amp }; sh.uniforms.uDetBump = { value: o.bump }; sh.uniforms.uDetBig = { value: o.big };
     sh.vertexShader = 'varying vec3 vDetailPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDetailPos = position;');
     sh.fragmentShader = NOISE + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
-    float big = dNoise(vDetailPos * 0.35) * 0.65 + dNoise(vDetailPos * 1.1) * 0.35;
-    float fine = dNoise(vDetailPos * 14.0) * 0.6 + dNoise(vDetailPos * 37.0) * 0.4;
+    float big = dNoise(vDetailPos * 0.5);
+    float fine = dNoise(vDetailPos * 20.0 + 7.3);
     diffuseColor.rgb *= 1.0 + uDetBig * (big - 0.5) * 2.0 + uDetAmp * (fine - 0.5) * 2.0;
   }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     float fade = smoothstep(28.0, 6.0, length(vViewPosition));
     if (uDetBump > 0.0 && fade > 0.0) {
-      float h = (dNoise(vDetailPos * 11.0) * 0.6 + dNoise(vDetailPos * 29.0) * 0.4) * uDetBump * fade * 0.02;
+      float h = dNoise(vDetailPos * 14.0 + 3.1) * uDetBump * fade * 0.02;
       vec3 sp = -vViewPosition; vec3 sx = dFdx(sp), sy = dFdy(sp);
       vec3 R1 = cross(sy, normal), R2 = cross(normal, sx);
       float det = dot(sx, R1) * faceDirection;
@@ -48,9 +65,11 @@ function inject(m, o) {
   m.needsUpdate = true;
 }
 
-const BUMP = { wood: 1.2, planks: 1.6, fabric: 0.8, knit: 1.4, brick: 2.4, stone: 2.6, cobble: 2.8, grass: 1.2, dirt: 1.6, sand: 0.8, tiles: 1.2, plaster: 0.9, carpet: 0.8, metal: 0.4, paper: 0.3, leaves: 1.4, water: 0.2 };
+// relief only where it shows (it costs ~15 % of the render): masonry, cobbles and planks
+const BUMP = { planks: 1.6, brick: 2.4, stone: 2.6, cobble: 2.8 };
 
 export function detail(S) {
+  const DM = new URLSearchParams(location.search).get('dm') || '';
   const seen = new Set(); let n = 0;
   // materials worn by characters: fine grain only (no blotches, so skin tones stay identical on every body part)
   const charMats = new Set();
@@ -67,8 +86,9 @@ export function detail(S) {
       if (map) {
         const kind = map.userData && map.userData.kind;
         if (!kind) continue; // picture texture (sign, screen, face, photo): leave it clean
-        if (!m.bumpMap) { m.bumpMap = map; m.bumpScale = BUMP[kind] ?? 1; }
-        inject(m, { amp: 0.0, bump: 0, big: 0.07 });
+        if (!m.bumpMap && BUMP[kind] && !DM.includes('nobump')) { m.bumpMap = map; m.bumpScale = BUMP[kind]; }
+        if (!DM.includes('noinj')) inject(m, { amp: 0.0, bump: 0, big: 0.07 });
+      } else if (DM.includes('noinj')) { continue;
       } else if (charMats.has(m)) {
         inject(m, { amp: 0.02, bump: 0, big: 0 });
       } else if (m.vertexColors) {
