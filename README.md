@@ -13,6 +13,13 @@ python3 -m playwright install chromium   # si Chromium manque
 ```
 Copier `moteur/web/*.js` et `moteur/web/index.html` dans `~/histoire/web/`, puis ajouter les fichiers propres à l'histoire : `shots.js` (obligatoire, exporte `SHOTS`), ses personnages et ses décors.
 
+### Sur un PC avec carte graphique (10 à 30 fois plus rapide)
+- Windows : `powershell -ExecutionPolicy Bypass -File setup_windows.ps1` (dans `tools/`, ou téléchargé depuis GitHub) installe tout et teste la carte.
+- Le moteur utilise la carte graphique automatiquement sur Windows et Mac (`GPU=0` pour forcer le rendu logiciel). Si le test affiche un rendu logiciel, relancer avec `HEADLESS=0` (une fenêtre Chromium s'ouvre pendant le rendu).
+- Commandes multiplateformes : `python tools/render.py gpu` (test), `python tools/render_all.py` (rendu de tous les plans manquants, plusieurs processus, `WORKERS=n`), `python tools/assemble.py nom` (montage final). Les `.sh` restent pour le serveur.
+- Une histoire n'a besoin que de ses propres fichiers dans `web/` : les modules du moteur et `node_modules` sont pris dans `moteur/web/` s'ils manquent.
+- Test : `exemples/demo_v3/` (4 plans, toutes les nouveautés v3).
+
 ## 2. Structure d'une histoire
 ```
 histoire/

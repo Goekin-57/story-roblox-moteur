@@ -3,9 +3,14 @@ The story folder holds web/ (engine modules + story files), shots.json, words.js
 python3 render.py qc [ID...]          -> automatic visual QC report (qc_report.txt) + stills
 python3 render.py stills ID [ID...]   -> stills/ID_xx.jpg at 3 moments
 python3 render.py video [ID...]       -> shots/ID.mp4 (skips nothing: use resume.sh to continue)
-Env: RW/RH resolution, PORT http port, PROJ story folder.
+python3 render.py gpu [ID]          -> which graphics card is used + speed test (1 shot, 30 frames)
+Env: RW/RH resolution, PORT http port, PROJ story folder,
+     GPU = auto (default: graphics card on Windows/Mac, software on Linux servers) | 1 | 0,
+     HEADLESS = 1 (default) | 0 (visible window, if the card is not used without one).
+Files missing from the story's web/ folder (engine modules, node_modules) are served from the engine's web/ folder,
+so a story only needs its own files (shots.js, characters, sets).
 """
-import base64, json, os, subprocess, sys, time, threading, http.server, functools
+import base64, json, os, platform, subprocess, sys, time, threading, http.server, functools
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.environ.get('PROJ', os.getcwd()))
@@ -22,9 +27,20 @@ _g = os.path.join(ROOT, 'grade.json')
 GRADE = json.load(open(_g)) if os.path.exists(_g) else {}
 
 
+ENGINE_WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'web')
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def translate_path(self, path):
+        p = super().translate_path(path)
+        if not os.path.exists(p):  # fall back to the engine's own files
+            alt = os.path.join(ENGINE_WEB, os.path.relpath(p, os.path.join(ROOT, 'web')))
+            if os.path.exists(alt):
+                return alt
+        return p
 
 
 def serve():
@@ -38,12 +54,48 @@ def words_for(sid):
     return [{'w': w['w'], 'start': w['start'] - s['start'], 'end': w['end'] - s['start']} for w in WORDS]
 
 
+def use_gpu():
+    g = os.environ.get('GPU', 'auto')
+    return g == '1' or (g == 'auto' and platform.system() in ('Windows', 'Darwin'))
+
+
 def open_page(p):
-    b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    if use_gpu():
+        angle = {'Windows': 'd3d11', 'Darwin': 'metal'}.get(platform.system(), 'gl')
+        args = [f'--use-angle={angle}', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-sandbox']
+        headless = os.environ.get('HEADLESS', '1') != '0'
+        # full Chromium (new headless mode) keeps the graphics card; the light headless shell does not
+        b = p.chromium.launch(args=args, headless=headless, channel='chromium' if headless else None)
+    else:
+        b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': W, 'height': H})
     pg.on('console', lambda m: print('  [js]', m.text[:300]) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: print('  [pageerror]', str(e)[:500]))
     return b, pg
+
+
+def gpu_name(pg):
+    return pg.evaluate("""() => { const gl = window.__R.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info');
+      return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); }""")
+
+
+def gpu_test(sid=None):
+    sid = sid or next(iter(shots))
+    with sync_playwright() as p:
+        b, pg = open_page(p)
+        load(pg, sid); d = shots[sid]['dur']
+        name = gpu_name(pg)
+        soft = any(k in name.lower() for k in ('swiftshader', 'llvmpipe', 'software', 'basic render'))
+        print('Carte graphique utilisée :', name)
+        if soft and use_gpu():
+            print('  -> rendu logiciel : la carte n\'est pas utilisée. Réessayer avec HEADLESS=0 (fenêtre visible).')
+        pg.evaluate('([t,d])=>frame(t,d)', [0, d]); jpg(pg)
+        t0 = time.time()
+        for i in range(30):
+            pg.evaluate('([t,d])=>frame(t,d)', [i / FPS, d]); jpg(pg)
+        s = (time.time() - t0) / 30
+        print(f'{s:.3f} s par image -> environ {s * 3000 / 60:.0f} min pour une vidéo de 100 s (un seul processus)')
+        b.close()
 
 
 def load(pg, sid):
@@ -88,7 +140,7 @@ def video(ids):
             load(pg, sid)
             vf = ['-vf', GRADE[sid]] if sid in GRADE else []
             ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-framerate', str(FPS), '-c:v', 'mjpeg', '-i', '-', *vf,
-                                   '-frames:v', str(n), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), tmp], stdin=subprocess.PIPE)
+                                   '-frames:v', str(n), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', str(FPS), tmp], stdin=subprocess.PIPE)
             for i in range(n):
                 pg.evaluate('([t, d]) => frame(t, d)', [i / FPS, d])
                 ff.stdin.write(jpg(pg))
@@ -216,7 +268,9 @@ def qc(ids, fracs=(0.1, 0.5, 0.9)):
 if __name__ == '__main__':
     serve()
     mode, ids = sys.argv[1], sys.argv[2:] or list(shots)
-    if mode == 'qc':
+    if mode == 'gpu':
+        gpu_test(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif mode == 'qc':
         qc(ids)
     elif mode == 'stills':
         stills(ids)
