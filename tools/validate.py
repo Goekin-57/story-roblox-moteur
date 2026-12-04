@@ -46,7 +46,7 @@ ids = [s.get('id') for s in shots]
 for d in {i for i in ids if ids.count(i) > 1}: err(f'identifiant de plan en double : {d}')
 holder, need = {}, {
     'walk': [('to', 'path')], 'run': [('to', 'path')], 'follow': [('who',)], 'chase': [('who',)], 'give': [('obj',), ('to',)], 'grab': [('obj',)], 'drop': [('obj',)], 'place': [('obj',)],
-    'mood': [('m',)], 'gesture': [('g',)], 'look': [('at',)], 'mount': [('on',)], 'wear': [('look',)], 'grow': [('to',)], 'shrink': [('to',)], 'transform': [('into',)], 'action': [('name',)]}
+    'mood': [('m',)], 'gesture': [('g',)], 'look': [('at', 'to')], 'mount': [('on',)], 'wear': [('look',)], 'grow': [('to',)], 'shrink': [('to',)], 'transform': [('into',)], 'action': [('name',)]}
 present = set()
 for i, sh in enumerate(shots):
     sid = sh.get('id', f'#{i}')

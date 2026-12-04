@@ -132,7 +132,7 @@ for s in shots:
         if os.path.exists(cached.replace('.mp4', '.sfx.json')): link(cached.replace('.mp4', '.sfx.json'), os.path.join(OUT, s['id'] + '.sfx.json'))
     else:
         todo.append(s)
-        if os.path.lexists(os.path.join(OUT, s['id'] + '.mp4')): os.remove(os.path.join(OUT, s['id'] + '.mp4'))  # never assemble a stale shot
+        if '--status' not in sys.argv and os.path.lexists(os.path.join(OUT, s['id'] + '.mp4')): os.remove(os.path.join(OUT, s['id'] + '.mp4'))  # never assemble a stale shot (--status only reads)
     progress['shots'][s['id']] = {'fp': fp, 'status': 'cache' if ok else 'à rendre', 'frames': s['frames']}
 save()
 print(f"{len(shots) - len(todo)} plan(s) repris du cache, {len(todo)} à rendre ({sum(s['frames'] for s in todo)} images, {MODE})", flush=True)

@@ -47,6 +47,15 @@ Ajouts V4.1 :
   Le MP4 est dans l'artefact `rendu-preview`/`rendu-final` de l'onglet Actions (le téléchargement de l'artefact depuis une session Claude est bloqué par le proxy). Le dossier `cache/` est gardé entre exécutions par le cache Actions.
 - Exemple de validation : `exemples/scenes_v41/story.json` (émotion, suspense, spectacle).
 
+### 0.2 Ajouts « La chaussette de la Lune » (décembre 2026)
+- Narration : `tools/voice.py narration.mp3 --para 1.6 --sent 0.65 --comma 0.3` aligne la voix sur les `line` (faster-whisper local), allonge les silences entre scènes, phrases et virgules (jamais au milieu d'un mot) et écrit `voice.wav` + `words.json`. Un plan peut demander un temps après sa phrase : `"pauseAfter": 0.5`.
+- `web/knit.js` : props `sock` (chaussette géante tricotée, mailles et pois en relief, se plie en vol), `yarn` (fil continu le long d'un chemin, extrémités `from`/`to` qui suivent une entité : `"chaussette:toe"`, `"aiguilles:tip"`, une main), `needles`, `yarnball` (`spin`) ; créature `moon` (sphère à cratères, visage expressif, sans membres ; humeurs `cold` bleutée qui grelotte, `happy` chaude et lumineuse, `tired` yeux fermés).
+- Verbes : `knit` (avec `obj` : aiguilles entre les mains, se combine avec `sit`), `fly` et `float` aussi pour les objets (chemin 3D, `tilt`, `bob`). `look` prend sa cible dans `to` (alors `at` = moment) ; l'ancienne forme `{"at": cible}` marche encore. `sit` accepte un prop (`"on": "fauteuil"`). Humeur `cold`.
+- Village (`type: village`) : `cobble`, `river {z, w}` avec pont de pierre praticable, `farHouse {z}` (ancres `farhouse`, `farwindow`), `bakery` (enseigne, auvent, volets `volet_g`/`volet_d` de l'objet `boulangerie`, qui restent fermés une fois fermés), `postbox [x, z]`, `lamps`, `fences: false`, `clear [[x, z, w, d]]` (place gardée pour un grand objet). Décors : `crowdLook` (ex. `{"glasses": false}`) et `walkers` pour la foule ; `crowd: false` par plan. Pièces : `furniture` (liste de meubles), meuble `armchair`.
+- `tools/catalogue.py` lit maintenant les ancres et objets animables directement dans `world.js`.
+- Droits : `sons/README.md` sépare les sons de l'offre gratuite et ceux de l'offre Starter ; `"voicePlan": "starter"` dans story.json quand la narration a été générée sur une offre payante ; `mix.py` affiche l'usage permis.
+- Exemple complet : `exemples/chaussette_lune/` (`make_story.py` génère story.json : 28 plans, 6 décors, 78 s).
+
 ## 1. Installation (session vide)
 ```bash
 # Le code complet du moteur est sur GitHub (dépôt privé de Clément) :

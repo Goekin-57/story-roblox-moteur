@@ -31,14 +31,16 @@ import { addLife, lightShaft } from './life.js';
 import { camShot, camPath, walkAlong, carry, hinge, slide, driveAlong, heroLight } from './helpers.js';
 import { aimSun } from './env.js';
 import { FX_PRESETS } from './fx.js';
+import { makeSock, makeYarn, makeNeedles, makeYarnBall } from './knit.js';
 
 // every verb the engine understands (tools/validate.py and the catalogue read this list)
 export const VERBS = ['walk', 'run', 'follow', 'chase', 'jump', 'climb', 'sit', 'sleep', 'lie', 'fall', 'getUp', 'crouch', 'hide', 'kneel', 'push', 'pull', 'carry', 'hold',
   'hug', 'help', 'gesture', 'mood', 'look', 'say', 'grab', 'give', 'drop', 'place', 'open', 'close', 'drive', 'fly', 'swim', 'attack', 'roar', 'bark', 'eat',
-  'action', 'wear', 'grow', 'shrink', 'injure', 'heal', 'transform', 'mount', 'dismount', 'float'];
+  'action', 'wear', 'grow', 'shrink', 'injure', 'heal', 'transform', 'mount', 'dismount', 'float', 'knit'];
 export const EVENTS = ['quake', 'lightning', 'flood', 'collapse'];
 const V3 = a => new THREE.Vector3(a[0], a.length > 2 ? a[1] : 0, a.length > 2 ? a[2] : a[1]);
 const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / Math.max(1e-6, b - a))); return k * k * (3 - 2 * k); };
+const clamp01 = x => Math.min(1, Math.max(0, x));
 const span = (at, def = [0, 1]) => at === undefined ? def : Array.isArray(at) ? at : [at, Math.min(1, at + 0.15)];
 
 // small props (sizes match the characters)
@@ -66,6 +68,10 @@ export const PROPS = {
   house: (spec) => { const h = makeHouse({ w: spec.w || 4, d: spec.d || 4, floors: spec.floors || 1 }, rng(spec.seed || 3)); return h; },
   tree: () => makeTree(rng(5)),
   rock: () => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), mat('#8a8478')); r.position.y = 0.4; return r; },
+  sock: (spec) => makeSock(spec),            // giant knitted sock: { height, color, dots, cuff }
+  yarn: (spec) => makeYarn(spec),            // thread: { path: [[x,y,z]…], from: "entité[:point]", to: "entité[:point]" }
+  needles: (spec) => makeNeedles(spec),      // knitting needles with a small swatch (verb knit)
+  yarnball: (spec, S) => makeYarnBall(spec, S), // ball of wool { color, radius, spin }
   sword: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.03), mat('#dfe6ee')); b.position.y = 0.6; g.add(b); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.08), mat('#c09030'))); return g; },
 };
 let _S = null;
@@ -200,7 +206,7 @@ function buildShot(S, story, sh, start, custom) {
   for (const [n, e] of Object.entries(ents)) {
     if (e.kind === 'setobj') continue;
     if (e.kind === 'prop' && e.spec.on && ents[e.spec.on]) { onHost.push(e); continue; }
-    const o = e.ch ? e.ch.root : e.obj, p = posOf(n);
+    const o = e.ch ? e.ch.root : e.obj, p = e.kind === 'prop' && e.spec.type === 'yarn' ? new THREE.Vector3() : posOf(n);
     const top = typeof (start[n] || {}).pos === 'string' && W.objects[start[n].pos] ? (W.objects[start[n].pos].userData.top || 0) : 0;
     o.position.set(p.x, p.y + top, p.z);
     let f = (sh.face || {})[n];
@@ -222,8 +228,8 @@ function buildShot(S, story, sh, start, custom) {
     if (!W.objects[n] || !st || st.set !== sh.set || !st.opened) continue;
     const e = { obj: W.objects[n] };
       for (const [part, op] of Object.entries(st.opened || {})) {
-        if (!op) continue;
         const obj = e.obj, piv = obj.getObjectByName ? (obj.getObjectByName(part !== '_' ? part : 'porte') || obj.getObjectByName('porte_d') || obj.getObjectByName('couvercle') || obj.getObjectByName('tiroir') || obj) : obj;
+        if (!op) { if (op === false && piv.userData.openAtStart) { piv.rotation.y = 0; piv.userData.wasOpen = false; } continue; }   // shutters that start open stay closed once closed
         if (piv.name === 'tiroir' || op.slide) piv.position.add(V3(op.by || [0, 0, 0.7]));
         else if (piv.name === 'passage_secret') piv.position.add(V3(op.by || [0, -5.2, 0]));
         else piv.rotation[op.axis || (piv.name === 'couvercle' ? 'x' : 'y')] += op.angle ?? (piv.name === 'couvercle' ? -1.4 : -1.6);
@@ -281,7 +287,7 @@ function buildShot(S, story, sh, start, custom) {
     const avoid = Object.values(ents).filter(e => e.ch).map(e => [e.base.x, e.base.z, 3]);
     const c = W.anchors.center || new THREE.Vector3();
     const areas = setSpec.crowdArea ? [setSpec.crowdArea] : W.crowdAreas || [[c.x - 12, c.z - 30, c.x + 12, c.z + 6]];
-    const parts = areas.map((area, i) => makeCrowd(S.scene, { area, n: Math.ceil(setSpec.crowd / areas.length), seed: (setSpec.seed ?? 1) + 7 + i * 31, avoid, ground: W.ground }));
+    const parts = areas.map((area, i) => makeCrowd(S.scene, { area, n: Math.ceil(setSpec.crowd / areas.length), seed: (setSpec.seed ?? 1) + 7 + i * 31, avoid, ground: W.ground, walkers: setSpec.walkers ?? 0.6, looks: setSpec.crowdLook || {} }));
     parts.forEach(p => { p.group.userData.dynamic = true; }); crowd = { update: t => parts.forEach(p => p.update(t)) };
   }
   if (sh.fx !== undefined) S.fx = typeof sh.fx === 'string' ? (FX_PRESETS[sh.fx] || {}) : sh.fx;
@@ -310,6 +316,21 @@ function buildShot(S, story, sh, start, custom) {
       if ((verb === 'drop' || verb === 'place') && ents[a.obj] && u >= b1) emit(`drop${a.obj}${b1}`, t, 'drop', ents[a.obj].obj); }
     for (const ev of sh.events || []) { const [b0] = span(ev[1] && ev[1].at, [0, 1]); if (u >= b0) emit(`ev${ev[0]}${b0}`, t, { quake: 'rumble', lightning: 'thunder', flood: 'water', collapse: 'crash' }[ev[0]], null, { dur: +((span(ev[1] && ev[1].at, [0, 1])[1] - b0) * d).toFixed(2) }); }
     if (crowd) crowd.update(t);
+    const knitting = [];
+    // props that move by themselves (magic): fly along a 3D path, float up; soft props bend while moving
+    for (const [who, verb, a = {}] of acts) {
+      const e = ents[who]; if (!e || e.kind !== 'prop' || (verb !== 'fly' && verb !== 'float')) continue;
+      const [a0, a1] = span(a.at, [0, 1]), x = clamp01((u - a0) / Math.max(1e-6, a1 - a0)), k = sm(0, 1, x), sp = 6 * x * (1 - x);
+      const o = e.obj;
+      if (verb === 'fly') {
+        const pts = [e.base, ...(a.path || [a.to]).map(p => anchor(p))];
+        const c = pts.length > 2 ? new THREE.CatmullRomCurve3(pts, false, 'centripetal') : null;
+        o.position.copy(c ? c.getPointAt(k) : pts[0].clone().lerp(pts[1], k));
+        if (a.spin) o.rotation.y = e.rot0 + a.spin * k;
+      } else { o.position.copy(e.base); o.position.y += (a.height ?? 2) * k + (u >= a0 ? Math.sin(t * 1.4) * (a.bob ?? 0.15) * k : 0); }
+      if (a.tilt) o.rotation.z = Math.sin(t * 0.9) * a.tilt * (0.3 + 0.7 * sp);
+      if (o.userData.flex) o.userData.flex(t, u >= a0 && u <= a1 ? sp : 0, u >= a0 ? 1 : 0);
+    }
     const speaking = acts.filter(a => a[1] === 'say' && ents[a[0]] && (([b0, b1]) => u >= b0 && u <= b1)(span(a[2] && a[2].at, [0, 1]))).map(a => a[0]);
     const pairs = acts.filter(a => (a[1] === 'hug' || a[1] === 'help') && a[2] && a[2].with && ents[a[2].with]);
     // shot-level events: quake, lightning, flood, collapse (story "fx" stays for the image look)
@@ -328,7 +349,9 @@ function buildShot(S, story, sh, start, custom) {
       if (st.rest === 'sleep' || st.rest === 'lie') { pose.action = e.kind === 'creature' ? st.rest : 'sleep'; pose.au = 1; }
       if (st.rest === 'fly' || st.rest === 'swim') { pose.action = st.rest; } // keeps hovering / swimming where the last shot left it
       for (const [, verb, a = {}] of list) {
-        const [a0, a1] = span(a.at, ['walk', 'run', 'follow', 'fly', 'swim', 'drive', 'climb'].includes(verb) ? [0, 1] : [0.2, 0.8]);
+        // look: the target is "to" (then "at" is the timing) or, as before, "at" itself (then the look lasts the whole shot)
+        const lookOld = verb === 'look' && a.to === undefined;
+        const [a0, a1] = lookOld ? [0, 1] : span(a.at, ['walk', 'run', 'follow', 'fly', 'swim', 'drive', 'climb', 'knit', 'look'].includes(verb) ? [0, 1] : [0.2, 0.8]);
         const k = sm(a0, a1, u), inside = u >= a0 && u <= a1, au = (u - a0) / Math.max(1e-6, a1 - a0);
         switch (verb) {
           case 'walk': case 'run': case 'follow': case 'chase': case 'fly': case 'swim': {
@@ -362,14 +385,15 @@ function buildShot(S, story, sh, start, custom) {
             // reaction: a sudden fear or surprise makes the body jump a little (unless a gesture is already set)
             if (['scared', 'terrified', 'surprised'].includes(a.m) && !pose.gesture && !a.noReact && e.kind === 'char') { const r = (u - a0) * d; if (r < 0.7) { pose.gesture = 'startle'; pose.gu = r / 0.7; if (poseB) { poseB.gesture = 'startle'; poseB.gu = r / 0.7; } } } } break;
           case 'gesture': if (inside) { pose.gesture = a.g; pose.gu = au; } break;
-          case 'look': { const tg = target(a.at); if (u >= a0 && tg) pose.lookAt = tg.root ? tg.root.position.clone().add(new THREE.Vector3(0, tg.eyeHeight ?? 2.8, 0)) : tg.isVector3 ? tg : tg.getWorldPosition(new THREE.Vector3()); pose.lookAmount = k; break; }
+          case 'knit': if (inside) { pose.knit = t * (a.speed ?? 1); if (a.obj && ents[a.obj]) knitting.push([ch, ents[a.obj].obj, t * (a.speed ?? 1)]); } break;
+          case 'look': { const tg = target(lookOld ? a.at : a.to); if (u >= a0 && tg) pose.lookAt = tg.root ? tg.root.position.clone().add(new THREE.Vector3(0, (tg.eyeHeight ?? 2.8) * tg.root.scale.y, 0)) : tg.isVector3 ? tg : tg.getWorldPosition(new THREE.Vector3()); pose.lookAmount = lookOld ? sm(0, 0.12, u) : k; break; }
           case 'say': pose.talk = u >= a0 && u <= a1; break;
           case 'hug': if (u >= a0) { pose.gesture = 'hug'; pose.gu = Math.min(0.5, au); } break;
           case 'sit': case 'sleep': case 'lie': case 'fall': case 'getUp': case 'jump': case 'crouch': case 'hide': case 'kneel': case 'push': case 'pull': case 'carry': case 'hold': case 'climb':
           case 'attack': case 'roar': case 'bark': case 'eat': case 'action':
             // block-people monsters, giants and humans roar with their whole face (furious mood, open mouth)
             if ((verb === 'roar' || verb === 'attack') && inside && (ch.kind === 'monster' || ch.kind === 'giant' || e.kind !== 'creature')) pose.mood = 'furious';
-            if (u >= a0) { pose.action = verb === 'action' ? a.name : verb; pose.au = Math.min(1, au); if (verb === 'jump') pose.height = a.height; if (verb === 'sit' && a.on && W.objects[a.on]) { const s2 = W.objects[a.on]; o.position.y = (s2.userData.seat || 1) - 1.2 + 0.2; } }
+            if (u >= a0) { pose.action = verb === 'action' ? a.name : verb; pose.au = Math.min(1, au); if (verb === 'jump') pose.height = a.height; if (verb === 'sit' && a.on && (W.objects[a.on] || (ents[a.on] && ents[a.on].obj))) { const s2 = W.objects[a.on] || ents[a.on].obj; o.position.y = (s2.userData.seat || 1) - 1.2 + 0.2; } }
             break;
         }
       }
@@ -384,9 +408,9 @@ function buildShot(S, story, sh, start, custom) {
       }
       if (poseB && ch.poseBlend) ch.poseBlend(pose, poseB, kB); else ch.pose(pose);
       if (pose.dist !== undefined && !['fly', 'swim'].includes(pose.action)) { // a step every half cycle of the gait
-        const cyc = e.kind === 'creature' ? (ch.D.leg || 0.4) * (pose.run ? 4.2 : 2.6) / (ch.D.biped ? 2 : 4) : (pose.run ? 3.6 : 2.8) / 2;
+        const cyc = e.kind === 'creature' && ch.D ? (ch.D.leg || 0.4) * (pose.run ? 4.2 : 2.6) / (ch.D.biped ? 2 : 4) : (pose.run ? 3.6 : 2.8) / 2;
         const nst = Math.floor(pose.dist / cyc + 0.25);
-        if (stepCount[n] !== undefined && nst > stepCount[n]) emit(`step${n}${nst}`, t, 'step', o, { surface, run: !!pose.run, size: +(o.scale.x * (e.kind === 'creature' ? (ch.D.body[0] || 0.5) : 1)).toFixed(2) });
+        if (stepCount[n] !== undefined && nst > stepCount[n]) emit(`step${n}${nst}`, t, 'step', o, { surface, run: !!pose.run, size: +(o.scale.x * (e.kind === 'creature' && ch.D ? (ch.D.body[0] || 0.5) : 1)).toFixed(2) });
         stepCount[n] = nst;
       }
       for (const [, verb, a = {}] of list) { const [b0, b1] = span(a.at, [0.2, 0.8]); if (u < b0) continue;
@@ -399,6 +423,23 @@ function buildShot(S, story, sh, start, custom) {
     }
     // held objects follow the hands once every body is posed (a hand read before its pose would lag a frame)
     for (const c of carriers) if (c.made) c.made(t);
+    // knitting needles between the two hands, clicking
+    for (const [ch, nd, kt] of knitting) {
+      if (!ch.hand) continue;
+      ch.root.updateMatrixWorld(true);
+      const hl = ch.hand('L').getWorldPosition(new THREE.Vector3()), hr = ch.hand('R').getWorldPosition(new THREE.Vector3());
+      nd.position.copy(hl.lerp(hr, 0.5)); nd.position.y += 0.05; nd.rotation.set(0.35, ch.root.rotation.y, 0);
+      const g = nd.getObjectByName('aiguille_g'), dd = nd.getObjectByName('aiguille_d');
+      if (g && dd) { g.rotation.z = Math.sin(kt * 9) * 0.12; dd.rotation.z = -Math.sin(kt * 9 + 1) * 0.12; }
+    }
+    // threads: their ends follow an entity point (sock toe, needles tip, a hand)
+    for (const [n, e] of Object.entries(ents)) {
+      if (e.kind !== 'prop' || e.spec.type !== 'yarn') continue;
+      const end = ref => { if (!ref) return null; const [nm, pt] = ref.split(':'); const x = ents[nm]; if (!x) return null;
+        if (x.ch) { x.ch.root.updateMatrixWorld(true); return x.ch.hand ? x.ch.hand(pt === 'L' ? 'L' : 'R').getWorldPosition(new THREE.Vector3()) : x.ch.root.position.clone(); }
+        x.obj.updateMatrixWorld(true); const lp = (x.obj.userData.points || {})[pt || 'tip']; return lp ? x.obj.localToWorld(lp.clone()) : x.obj.getWorldPosition(new THREE.Vector3()); };
+      e.obj.userData.setEnds(end(e.spec.from), end(e.spec.to));
+    }
     // camera
     const cam = sh.cam || ['wide', {}];
     if (!Array.isArray(cam) && cam.keys) camPath(S.cam, cam.keys, u);

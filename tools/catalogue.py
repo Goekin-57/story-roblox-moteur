@@ -12,7 +12,7 @@ sets = re.findall(r'^  (\w+)\(ctx\) \{', block(src['world.js'], 'const SETS = {'
 rooms = re.findall(r"(\w+): \['", re.search(r"const fur = \{(.*?)\}\[kind\]", src['world.js'], re.S).group(1))
 furniture = re.findall(r"case '(\w+)':", block(src['world.js'], 'export function makeFurniture', r'\n\}\n'))
 vehicles = re.findall(r"kind === '(\w+)'", block(src['world.js'], 'export function makeVehicle', r'\n\}\n'))
-creatures = re.findall(r'^  (\w+): \{', block(src['creatures.js'], 'const K = {'), re.M) + ['monster', 'giant']
+creatures = re.findall(r'^  (\w+): \{', block(src['creatures.js'], 'const K = {'), re.M) + ['monster', 'giant', 'moon']
 props = re.findall(r'^  (\w+): \(', block(src['story.js'], 'export const PROPS = {'), re.M)
 verbs = re.findall(r"'(\w+)'", re.search(r'export const VERBS = \[(.*?)\];', src['story.js'], re.S).group(1))
 events = re.findall(r"'(\w+)'", re.search(r'export const EVENTS = \[(.*?)\];', src['story.js'], re.S).group(1))
@@ -26,8 +26,9 @@ reg = {'sets': sets, 'rooms': rooms, 'furniture': furniture, 'vehicles': vehicle
        'moods': moods, 'gestures': gestures, 'cameras': cams, 'times': times, 'fx': fx, 'hairStyles': hair, 'tops': ['jacket', 'hoodie', 'vest', 'overalls'],
        'patterns': ['stripes', 'plaid', 'dots', 'check'], 'hats': sorted(set(re.findall(r"c.hat === '(\w+)'", src['base.js']))),
        'overlays': ['counter', 'money', 'year', 'message', 'alert', 'panel', 'power'], 'transitions': ['cut', 'dip', 'flash'],
-       'setObjects': ['porte', 'couvercle', 'tiroir', 'passage_secret', 'mer', 'bateau', 'voiture0', 'voiture1', 'voiture2'],
-       'anchors': ['center', 'street', 'door', 'window', 'square', 'well', 'clearing', 'path', 'gate', 'court', 'tower', 'shore', 'sea', 'trail', 'peak', 'entrance', 'crystal', 'secret', 'glade', 'book', 'reef', 'plaza', 'door<N>', '<meuble>']}
+       'setObjects': sorted(set(['porte', 'couvercle', 'tiroir', 'passage_secret', 'mer', 'bateau', 'voiture0', 'voiture1', 'voiture2'] + re.findall(r'out\.objects\.(\w+) =', src['world.js']))),
+       'anchors': sorted(set(['center', 'street', 'door', 'window', 'square', 'well', 'clearing', 'path', 'gate', 'court', 'tower', 'shore', 'sea', 'trail', 'peak', 'entrance', 'crystal', 'secret', 'glade', 'book', 'reef', 'plaza']
+                             + re.findall(r'out\.anchors\.(\w+) =', src['world.js']))) + ['door<N>', '<meuble>']}
 json.dump(reg, open(os.path.join(ROOT, 'tools', 'registry.json'), 'w'), indent=1)
 L = ['# Catalogue story.json (généré par tools/catalogue.py — ne pas éditer)', '',
      'Lire ce fichier et `exemples/demo_v4/story.json` suffit pour écrire une histoire. Format détaillé : en-tête de `web/story.js`.', '']

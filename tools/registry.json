@@ -42,6 +42,7 @@
   "pod",
   "crate",
   "barrel",
+  "armchair",
   "bench",
   "well",
   "fence"
@@ -71,7 +72,8 @@
   "whale",
   "dragon",
   "monster",
-  "giant"
+  "giant",
+  "moon"
  ],
  "props": [
   "key",
@@ -87,6 +89,10 @@
   "house",
   "tree",
   "rock",
+  "sock",
+  "yarn",
+  "needles",
+  "yarnball",
   "sword"
  ],
  "verbs": [
@@ -136,7 +142,8 @@
   "transform",
   "mount",
   "dismount",
-  "float"
+  "float",
+  "knit"
  ],
  "events": [
   "quake",
@@ -160,7 +167,8 @@
   "determined",
   "tired",
   "suspicious",
-  "amazed"
+  "amazed",
+  "cold"
  ],
  "gestures": [
   "point",
@@ -269,39 +277,49 @@
   "flash"
  ],
  "setObjects": [
-  "porte",
-  "couvercle",
-  "tiroir",
-  "passage_secret",
-  "mer",
   "bateau",
+  "boite_aux_lettres",
+  "boulangerie",
+  "couvercle",
+  "mer",
+  "passage",
+  "passage_secret",
+  "porte",
+  "tiroir",
   "voiture0",
   "voiture1",
   "voiture2"
  ],
  "anchors": [
-  "center",
-  "street",
-  "door",
-  "window",
-  "square",
-  "well",
-  "clearing",
-  "path",
-  "gate",
-  "court",
-  "tower",
-  "shore",
-  "sea",
-  "trail",
-  "peak",
-  "entrance",
-  "crystal",
-  "secret",
-  "glade",
+  "bakery",
   "book",
-  "reef",
+  "bridge",
+  "center",
+  "clearing",
+  "corridor",
+  "court",
+  "crystal",
+  "door",
+  "entrance",
+  "farhouse",
+  "farwindow",
+  "gate",
+  "glade",
+  "path",
+  "peak",
   "plaza",
+  "postbox",
+  "reef",
+  "river",
+  "sea",
+  "secret",
+  "shore",
+  "square",
+  "street",
+  "tower",
+  "trail",
+  "well",
+  "window",
   "door<N>",
   "<meuble>"
  ]

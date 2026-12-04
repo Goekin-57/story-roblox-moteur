@@ -75,6 +75,9 @@ export function makeFurniture(kind, o = {}, R = Math.random) {
     case 'pod': { w = 1.8; d = 1.8; add(bx(1.8, 0.4, 1.8, mat('#3a4250')), 0, 0.2, 0); const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 3, 16, 1, true), new THREE.MeshLambertMaterial({ color: '#9ff0ff', transparent: true, opacity: 0.25, side: THREE.DoubleSide })); gl.position.y = 1.9; g.add(gl); break; }
     case 'crate': { w = 1.2; d = 1.2; add(bx(1.2, 1.2, 1.2, surface('planks', { color: '#b0824a', tile: 0.5 })), 0, 0.6, 0); g.userData.top = 1.2; break; }
     case 'barrel': { w = 1; d = 1; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 12), WOOD('#8a5a2a')); b.position.y = 0.65; b.castShadow = true; g.add(b); break; }
+    case 'armchair': { w = 1.8; d = 1.6; const c = surface('fabric', { color: o.color || '#a8445a', tile: 0.5 }); add(bx(1.8, 0.55, 1.5, c), 0, 0.62, 0.05); add(bx(1.8, 1.5, 0.35, c), 0, 1.35, -0.62);
+      for (const s of [-1, 1]) add(bx(0.3, 0.6, 1.5, c), s * 0.78, 1.15, 0.05); for (const [x, z] of [[-0.75, -0.65], [0.75, -0.65], [-0.75, 0.65], [0.75, 0.65]]) add(bx(0.15, 0.35, 0.15, WOOD('#5a3a22')), x, 0.17, z);
+      g.userData.seat = 1.03; break; }
     case 'bench': { w = 3; d = 1; add(bx(3, 0.15, 1, WOOD('#8a5a32')), 0, 0.95, 0); add(bx(3, 0.8, 0.12, WOOD('#8a5a32')), 0, 1.5, -0.45); for (const x of [-1.3, 1.3]) add(bx(0.15, 0.9, 0.9, mat('#3a3a3a')), x, 0.45, 0); g.userData.seat = 1.03; break; }
     case 'well': { w = 2.2; d = 2.2; const r = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.05, 1.1, 14, 1, true), surface('stone', { color: '#9a948a', tile: 0.8 })); r.material.side = THREE.DoubleSide; r.position.y = 0.55; r.castShadow = true; g.add(r); for (const s of [-1, 1]) add(bx(0.15, 2.2, 0.15, WOOD()), s * 0.9, 1.1, 0); add(bx(2.2, 0.5, 1.4, mat('#a04a3a')), 0, 2.4, 0); break; }
     case 'fence': { w = o.len || 4; d = 0.2; for (let i = 0; i <= Math.round(w / 1); i++) add(bx(0.15, 1.1, 0.15, WOOD('#c8b08a')), -w / 2 + i * (w / Math.round(w / 1)), 0.55, 0); for (const y of [0.4, 0.9]) add(bx(w, 0.12, 0.08, WOOD('#c8b08a'), 0), 0, y, 0); break; }
@@ -115,6 +118,88 @@ function scatterTrees(ctx, area, n, opts = {}) {
   for (let i = 0; i < n; i++) { const p = plan.place(R, area, 2.2, 2.2, 0.6); if (!p) continue; const t = makeTree(R); t.scale.setScalar(0.8 + R() * 0.5); put(t, p[0], p[1], R() * 6); }
 }
 
+// v4.1 village options (all off by default, so older stories keep the same layout):
+//   cobble: true            cobbled main street and square
+//   river: { z: -28, w: 6 } river across the village with a stone bridge on the main street (anchors bridge, river)
+//   farHouse: { z: -46 }    last isolated house beyond the river, facing the village (anchors farhouse, farwindow)
+//   bakery: true            the house nearest the square becomes a bakery: sign, awning, shutters "volet_g"/"volet_d"
+//                           in object "boulangerie" (close/open with part), anchor bakery
+//   postbox: [x, z]         yellow letter box on a post (object "boite_aux_lettres", anchor postbox)
+//   lamps: true             street lamps along the street (lit at night)
+function villageExtras(ctx) {
+  const { scene, plan, out, put, night, spec } = ctx;
+  const R = rng((spec.seed ?? 1) * 977 + 13);
+  if (spec.cobble) {
+    const sq = new THREE.Mesh(new THREE.PlaneGeometry(13, 12), surface('cobble', { color: '#b0a494', tile: 1.1 })); sq.rotation.x = -Math.PI / 2; sq.position.set(0, 0.025, 4); sq.receiveShadow = true; sq.userData.noDress = true; sq.userData.label = 'place'; scene.add(sq);
+  }
+  if (spec.lamps) for (let z = -20; z <= 20; z += 10) for (const s of [-1, 1]) { const l = makeLamp(night); put(l, s * 3.3, z + s * 2.5); l.userData.label = 'lampadaire'; }
+  if (spec.river) {
+    const zr = spec.river.z ?? -28, rw = spec.river.w ?? 6, bw = 4.6, bl = rw + 5, bh = 1.3;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(240, rw), surface('water', { color: '#3f86b8', tile: 3 }));
+    water.material.transparent = true; water.material.opacity = 0.92; water.rotation.x = -Math.PI / 2; water.position.set(0, 0.06, zr); water.userData.noDress = true; water.userData.label = 'rivière'; scene.add(water);
+    const tex = water.material.map; if (tex && ctx.S) (ctx.S.ticks = ctx.S.ticks || []).push(t => { tex.offset.x = t * 0.04; tex.offset.y = Math.sin(t * 0.6) * 0.02; });
+    for (const s of [-1, 1]) { const bank = bx(240, 0.35, 0.6, surface('stone', { color: '#8e877a', tile: 0.9 }), 0); bank.position.set(0, 0.17, zr + s * (rw / 2 + 0.3)); bank.userData.noDress = true; bank.userData.label = 'berge'; scene.add(bank); }
+    // stone bridge: two ramps and a flat deck, parapets on both sides
+    const stone = surface('stone', { color: '#a49a8a', tile: 0.8 }), br = new THREE.Group(); br.userData.label = 'pont';
+    const ramp = (zc, dir) => { const L = 2.5, m = bx(bw, 0.3, Math.hypot(L, bh), stone, 0.03); m.position.set(0, bh / 2, zc); m.rotation.x = dir * Math.atan2(bh, L); br.add(m); };
+    const flat = bl - 5; const deck = bx(bw, 0.5, flat, stone, 0.04); deck.position.set(0, bh - 0.1, zr); br.add(deck);
+    ramp(zr - flat / 2 - 1.25, -1); ramp(zr + flat / 2 + 1.25, 1);
+    const arch = bx(bw - 0.4, bh - 0.2, flat - 1.2, mat('#5a564e'), 0); arch.position.set(0, (bh - 0.2) / 2 - 0.15, zr); br.add(arch);
+    for (const s of [-1, 1]) { const par = bx(0.35, 0.7, flat + 0.4, stone, 0.03); par.position.set(s * (bw / 2 - 0.17), bh + 0.5, zr); br.add(par); }
+    scene.add(br); br.traverse(m => { if (m.isMesh) m.userData.noDress = true; });
+    plan.take(0, zr, 240, rw + 1.4); plan.keep(0, zr, bw + 1, bl + 2);
+    const base = out.ground;
+    out.ground = (x, z) => { if (Math.abs(x) < bw / 2) { const dz = Math.abs(z - zr); if (dz < flat / 2) return bh + 0.15; if (dz < flat / 2 + 2.5) return (bh + 0.15) * (1 - (dz - flat / 2) / 2.5); } return base(x, z); };
+    out.anchors.bridge = V(0, 0, zr); out.anchors.river = V(-6, 0, zr);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(spec.cobble ? 5 : 4, 40), spec.cobble ? surface('cobble', { color: '#a89c8c', tile: 1.1 }) : surface('dirt', { color: '#b89060', tile: 1.5 }));
+    p2.rotation.x = -Math.PI / 2; p2.position.set(0, 0.03, zr - 22); p2.userData.noDress = !!spec.cobble; scene.add(p2);
+  }
+  if (spec.farHouse) {
+    const zf = spec.farHouse.z ?? -46, w = 6, d = 5;
+    const h = makeHouse({ w, d, floors: 2, timber: true, wall: spec.farHouse.wall, roof: spec.farHouse.roof, night }, R); put(h, 0, zf, 0);
+    h.userData.label = 'maison de Mamie Jo';
+    plan.take(0, zf, w + 1, d + 1);
+    // the open front window the thread goes through (warm light inside)
+    const fy = 2.6, fx = 1.7, fz = zf + d / 2;
+    const glow = bx(1.2, 1.0, 0.08, mat('#ffd9a0', { emissive: '#ffb35a', emissiveIntensity: night ? 1.4 : 0.5 }), 0); glow.position.set(fx, fy, fz + 0.02); scene.add(glow);
+    for (const [ww, hh, ox, oy] of [[1.5, 0.15, 0, 0.58], [1.5, 0.15, 0, -0.58], [0.15, 1.3, 0.68, 0], [0.15, 1.3, -0.68, 0]]) { const f = bx(ww, hh, 0.2, WOOD('#f2ece0'), 0.02); f.position.set(fx + ox, fy + oy, fz + 0.08); f.userData.label = 'fenêtre'; scene.add(f); }
+    const sill = bx(1.7, 0.12, 0.45, WOOD('#f2ece0'), 0.02); sill.position.set(fx, fy - 0.68, fz + 0.2); scene.add(sill);
+    const fence = makeFurniture('fence', { len: 8 }); put(fence, 0, zf + d / 2 + 3.2, 0);
+    out.anchors.farhouse = V(-1.2, 0, zf + d / 2 + 1.4); out.anchors.farwindow = V(fx, fy - 0.3, fz + 0.25);
+    if (night) { const L = new THREE.PointLight('#ffb35a', 8, 10, 1.6); L.position.set(fx, fy, fz + 1.2); scene.add(L); }
+  }
+  if (spec.bakery && ctx.hs) {
+    const b = ctx.hs.filter(o => o.side < 0).sort((a, c) => Math.abs(a.z - 4) - Math.abs(c.z - 4))[0];
+    if (b) {
+      const fx = b.x + b.d / 2, zc = b.z + 1.5, g = new THREE.Group(); g.userData.label = 'boulangerie';
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
+      x.fillStyle = '#5a2e1a'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#f6d98a'; x.font = 'bold 58px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BOULANGERIE', 256, 52);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), new THREE.MeshLambertMaterial({ map: tx })); sign.position.set(fx + 0.06, 3.15, zc); sign.rotation.y = Math.PI / 2; sign.userData.keepUV = true; sign.userData.noDetail = true; g.add(sign);
+      const aw = bx(1.3, 0.12, 3.4, mat('#c84a3a'), 0.03); aw.position.set(fx + 0.65, 2.65, zc); aw.rotation.z = 0.25; g.add(aw);
+      const win = bx(0.06, 1.3, 2.2, mat('#ffe2b0', { emissive: '#ffb35a', emissiveIntensity: night ? 1.2 : 0.35 }), 0); win.position.set(fx + 0.04, 1.65, zc); g.add(win);
+      for (let i = 0; i < 4; i++) { const br = bx(0.3, 0.18, 0.5, mat('#d89a4a'), 0.02); br.position.set(fx + 0.15, 1.15, zc - 0.75 + i * 0.5); g.add(br); }
+      // shutters: hinge on the outer edges, open flat against the wall; close = swing in front of the window
+      for (const [nm, s] of [['volet_g', -1], ['volet_d', 1]]) {
+        const piv = new THREE.Group(); piv.name = nm; piv.position.set(fx + 0.1, 1.65, zc + s * 1.15);
+        const pan = bx(0.08, 1.4, 1.15, surface('planks', { color: '#3f7a5a', tile: 0.5 }), 0.02); pan.position.z = -s * 0.575; piv.add(pan);
+        piv.rotation.y = -s * 3.0; piv.userData.wasOpen = piv.userData.openAtStart = true; g.add(piv);
+      }
+      scene.add(g); g.userData.dynamic = true; out.objects.boulangerie = g;
+      out.anchors.bakery = V(fx + 2.3, 0, zc);
+    }
+  }
+  if (spec.postbox) {
+    const [px, pz] = spec.postbox, g = new THREE.Group(); g.userData.label = 'boîte aux lettres';
+    const post = bx(0.16, 1.1, 0.16, mat('#4a4a52'), 0.02); post.position.y = 0.55; g.add(post);
+    const box = bx(0.9, 1.0, 0.6, mat('#f2c230'), 0.04); box.position.y = 1.55; g.add(box);
+    const slot = bx(0.5, 0.06, 0.04, mat('#2a2a2a'), 0); slot.position.set(0, 1.85, 0.31); g.add(slot);
+    const lid = bx(0.96, 0.12, 0.66, mat('#2a4a9a'), 0.02); lid.position.y = 2.1; g.add(lid);
+    put(g, px, pz, spec.postboxRot ?? 0); plan.take(px, pz, 1, 0.8); out.objects.boite_aux_lettres = g;
+    out.anchors.postbox = V(px, 0, pz - 1.0);
+  }
+}
+
 const SETS = {
   town(ctx) {
     const { scene, R, plan, out, put, night, spec } = ctx;
@@ -143,24 +228,28 @@ const SETS = {
   village(ctx) {
     const { scene, R, plan, out, put, night, spec } = ctx;
     ground(scene, 'grass', '#86c85e', 220, 2);
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(4, 120), surface('dirt', { color: '#b89060', tile: 1.5 })); path.rotation.x = -Math.PI / 2; path.position.y = 0.02; path.receiveShadow = true; scene.add(path);
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(spec.cobble ? 5 : 4, 120), spec.cobble ? surface('cobble', { color: '#a89c8c', tile: 1.1 }) : surface('dirt', { color: '#b89060', tile: 1.5 })); path.rotation.x = -Math.PI / 2; path.position.y = 0.02; path.receiveShadow = true; path.userData.noDress = !!spec.cobble; path.userData.label = 'rue'; scene.add(path);
     plan.keep(0, 0, 5, 120);
+    for (const [cx, cz, cw, cd] of spec.clear || []) plan.take(cx, cz, cw, cd, 'libre');   // room kept for a big story prop
     for (const side of [-1, 1]) {
       for (let i = 0; i < (spec.houses ?? 4); i++) {
         const z = -18 + i * 12 + (R() - 0.5) * 3, w = 5 + R() * 2, d = 4.8 + R() * 1.4, x = side * (5 + d / 2 + R() * 3);
         if (!plan.free(x, z, d + 1, w + 1)) continue;
-        const h = makeHouse({ w, d, floors: 1 + ((R() * 1.6) | 0), timber: true, night }, R); put(h, x, z, -side * Math.PI / 2);
+        const h = makeHouse({ w, d, floors: 1 + ((R() * 1.6) | 0), timber: true, night }, R); put(h, x, z, -side * Math.PI / 2); (ctx.hs = ctx.hs || []).push({ h, x, z, w, d, side });
         plan.take(x, z, d + 0.6, w + 0.6); plan.keep(x - side * (d / 2 + 1.2), z, 2.2, 1.8);
         out.anchors['door' + (out._d = (out._d ?? -1) + 1)] = V(x - side * (d / 2 + 1.0), 0, z);
-        const f = makeFurniture('fence', { len: w + 1 }); put(f, x - side * (d / 2 + 2.2), z + (w / 2 + 1.5) * (R() < 0.5 ? 1 : -1), Math.PI / 2 * 0);
+        const fz = z + (w / 2 + 1.5) * (R() < 0.5 ? 1 : -1);   // R() drawn even without fences: same layout either way
+        if (spec.fences !== false) { const f = makeFurniture('fence', { len: w + 1 }); put(f, x - side * (d / 2 + 2.2), fz, Math.PI / 2 * 0); }
       }
     }
+    const houses = ctx.houses = [];
     const well = makeFurniture('well'); put(well, 3.4, 4); plan.take(3.4, 4, 2.4, 2.4);
     out.anchors.square = V(0, 0, 4); out.anchors.well = V(3.4, 0, 6);
     out.crowdAreas = [[-2, -20, 2, 20], [-6, 0, 6, 8]];
     scatterTrees(ctx, [-30, -40, 30, 40], spec.trees ?? 26);
     for (let i = 0; i < 6; i++) { const p = plan.place(R, [-12, -20, 12, 20], 1.2, 1.2); if (p) put(makeFurniture(R() < 0.5 ? 'crate' : 'barrel', {}, R), p[0], p[1], R() * 3); }
     out.anchors.center = V(0, 0, 0);
+    villageExtras(ctx);
   },
   forest(ctx) {
     const { scene, R, out, spec } = ctx;
@@ -202,7 +291,7 @@ const SETS = {
     const lamp = new THREE.PointLight('#ffe2b0', 22, 22, 1.4); lamp.position.set(0, H - 0.6, 0); lamp.castShadow = false; scene.add(lamp);
     const fur = { bedroom: ['bed', 'desk', 'chair', 'wardrobe', 'shelf', 'rug', 'lamp'], living: ['sofa', 'tv', 'rug', 'shelf', 'lamp', 'table'], kitchen: ['counter', 'fridge', 'table', 'chair', 'chair'], classroom: ['board', 'desk', 'desk', 'desk', 'desk', 'chair', 'chair', 'chair', 'chair'], shop: ['counter', 'shelf', 'shelf', 'crate', 'crate'], lab: ['console', 'console', 'pod', 'pod', 'table'] }[kind] || ['table', 'chair'];
     // big pieces against the walls (back to the wall), small ones free; never in kept zones
-    for (const k of fur) {
+    for (const k of (spec.furniture || fur)) {
       const f = makeFurniture(k, {}, R), [fw, fd] = f.userData.size;
       let ok = null;
       if (f.userData.flat) { f.position.set(0, 0, 0.5); scene.add(f); out.objects[k] = f; continue; }

@@ -174,6 +174,7 @@ export const MOODS = {
   tired: { face: { eye: 'squint', brow: 'neutral', mouth: 'flat' }, headDown: 0.15, tilt: 0.12, slump: 1 },
   suspicious: { face: { eye: 'squint', brow: 'angry', mouth: 'flat', look: [0.75, 0] }, tilt: -0.1 },
   amazed: { face: { eye: 'wide', brow: 'up', mouth: 'bigsmile' }, lean: -0.05 },
+  cold: { face: { eye: 'squint', brow: 'worried', mouth: 'flat' }, tremble: 0.5, armsIn: 1, headDown: 0.06 },
 };
 // Gestures: pose({ gesture: 'scratch', gu: u }) with u going 0 -> 1 over the gesture (in, hold, out).
 // Without gu the gesture is held. Names: point, wave, scratch, startle, shrug, facepalm, cover (hands on mouth),
@@ -313,6 +314,12 @@ function posePerso(ch, p) {
       case 'kneel': legs[0].rotation.x = -1.5; torso.position.y -= 0.55; break;
     }
     if (lift) { root.position.y += lift; ch._lift = lift; }
+  }
+  // ---- knitting (combines with sitting): both forearms forward, hands meet in front, needles click
+  if (p.knit !== undefined && p.knit !== false) {
+    const L = arms[0], R = arms[1], kt = typeof p.knit === 'number' ? p.knit : (p.t || 0), w = Math.sin(kt * 9);
+    L.rotation.x = -1.05 + w * 0.06; R.rotation.x = -1.05 - w * 0.06; L.rotation.z = 0.42 + w * 0.03; R.rotation.z = -0.42 + w * 0.03;
+    if (!p.lookAt) neck.rotation.x = Math.max(neck.rotation.x, 0.22);
   }
   ch._posAfter = root.position.y;
   // arms never exactly against the torso sides (coplanar faces flicker)

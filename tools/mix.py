@@ -23,7 +23,7 @@ def find(f):
 # ---- cache: only audio inputs and timings
 used = (['voice.wav'] if os.path.exists('voice.wav') else []) + [find(m['file']) for m in A.get('music', [])] + [find(a['file']) for a in A.get('amb', {}).values()] + \
        [find(x[0]) for sh in story['shots'] for x in sh.get('sfx', [])]
-key = hashlib.sha256(json.dumps([A, [(s['id'], s['start'], s['dur']) for s in shots], [(sh['id'], sh.get('sfx'), sh.get('silence'), sh.get('tension'), sh.get('set')) for sh in story['shots']],
+key = hashlib.sha256(json.dumps([open(__file__, encoding='utf-8').read(), A, [(s['id'], s['start'], s['dur']) for s in shots], [(sh['id'], sh.get('sfx'), sh.get('silence'), sh.get('tension'), sh.get('set')) for sh in story['shots']],
                                  [(p, os.path.getsize(p)) for p in used],
                                  [open(p).read() for p in sorted(__import__('glob').glob('shots/*.sfx.json') + __import__('glob').glob('previews/*.sfx.json'))]], sort_keys=True).encode()).hexdigest()[:20]
 if os.path.exists('mix.wav') and os.path.exists('mix_cache.json') and json.load(open('mix_cache.json')).get('key') == key and '--force' not in sys.argv:
@@ -112,8 +112,8 @@ if story.get('foley', True):
 mix = voice + music + amb + sfx
 # loudness: aim at about -14 LUFS (TikTok) with a soft limiter, instead of only normalising the peak
 rms = np.sqrt((mix ** 2).mean()) + 1e-9
-mix *= db(-15.5) / rms
-lim = db(-1.2); over = np.abs(mix) > lim * 0.8
+mix *= db(-16.5) / rms
+lim = db(-2.2); over = np.abs(mix) > lim * 0.8
 mix[over] = np.sign(mix[over]) * (lim * 0.8 + (lim * 0.2) * np.tanh((np.abs(mix[over]) - lim * 0.8) / (lim * 0.2)))
 import wave
 with wave.open('mix.wav', 'wb') as w:
@@ -121,8 +121,13 @@ with wave.open('mix.wav', 'wb') as w:
 json.dump({'key': key}, open('mix_cache.json', 'w'))
 # rights: files generated with ElevenLabs on a free plan can't be used commercially and need attribution
 readme = open(os.path.join(SONS, 'README.md'), encoding='utf-8').read() if os.path.exists(os.path.join(SONS, 'README.md')) else ''
+paid_part = readme.split('**Offre Starter', 1)[1] if '**Offre Starter' in readme else ''   # sons/README.md: files listed after this line were made on a paid plan
 eleven = sorted({os.path.basename(p) for p in used[1:] if os.path.basename(p) in readme})
+free = [f for f in eleven if f not in paid_part]
+voice_free = os.path.exists('voice.wav') and story.get('voicePlan', 'free') == 'free'   # story.json "voicePlan": "starter" when the narration was made on a paid plan
 print(f"mix.wav : {D:.1f} s, voix + {len(A.get('music', []))} musique(s) + {len(A.get('amb', {}))} ambiance(s) + {sum(len(s.get('sfx', [])) for s in story['shots'])} bruitage(s) + {nf} bruitage(s) synchronisés")
-if eleven or os.path.exists('voice.wav'):  # foley/ is generated here: free for any use
-    print('DROITS : voix et sons ElevenLabs (' + (', '.join(eleven) or 'voix') + ') : offre gratuite = pas d\'usage commercial, mention '
+if free or voice_free:  # foley/ is generated here: free for any use
+    print('DROITS : ' + ', '.join((['voix'] if voice_free else []) + free) + ' : offre gratuite ElevenLabs = pas d\'usage commercial, mention '
           '« elevenlabs.io » dans le titre (« Eleven Music » pour la musique). Usage commercial = offre payante au moment de la génération.')
+else:
+    print('DROITS : voix, musique et sons générés sur une offre payante ElevenLabs ou par le moteur : usage commercial permis (voir sons/LICENCES.md).')

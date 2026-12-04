@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mat, rng, makeChar } from './base.js';
 import { blockGeo, addOutline } from './style.js';
+import { makeMoon } from './knit.js';
 
 const K = {
   //       body [w,h,l]       legH  head [w,h,l]     snout       ear: type       tail: [len, up]  extras
@@ -50,6 +51,7 @@ function bx(w, h, d, m, outline = true) {
 
 export function makeCreature(kind = 'dog', opts = {}) {
   if (kind === 'giant' || kind === 'monster') return makeBigFolk(kind, opts);
+  if (kind === 'moon') return makeMoon(opts);   // sphere with a face, no limbs
   const D = K[kind]; if (!D) throw new Error('créature inconnue : ' + kind);
   const R = rng((opts.seed ?? 1) * 97 + kind.length);
   const color = opts.color || D.color, belly = opts.belly || D.belly;

@@ -1,0 +1,917 @@
+[
+{
+"w": "Un",
+"start": 0.4,
+"end": 0.64
+},
+{
+"w": "matin,",
+"start": 0.64,
+"end": 0.96
+},
+{
+"w": "les",
+"start": 1.46,
+"end": 1.66
+},
+{
+"w": "habitants",
+"start": 1.66,
+"end": 2.1
+},
+{
+"w": "de",
+"start": 2.1,
+"end": 2.28
+},
+{
+"w": "Bourg-les-Blocs",
+"start": 2.28,
+"end": 2.96
+},
+{
+"w": "découvrirent",
+"start": 2.96,
+"end": 3.62
+},
+{
+"w": "une",
+"start": 3.62,
+"end": 3.78
+},
+{
+"w": "chaussette",
+"start": 3.78,
+"end": 4.16
+},
+{
+"w": "gigantesque",
+"start": 4.16,
+"end": 5.06
+},
+{
+"w": "au",
+"start": 5.06,
+"end": 5.18
+},
+{
+"w": "milieu",
+"start": 5.18,
+"end": 5.36
+},
+{
+"w": "de",
+"start": 5.36,
+"end": 5.54
+},
+{
+"w": "leur",
+"start": 5.54,
+"end": 5.66
+},
+{
+"w": "village.",
+"start": 5.66,
+"end": 5.94
+},
+{
+"w": "Elle",
+"start": 6.74,
+"end": 6.84
+},
+{
+"w": "était",
+"start": 6.84,
+"end": 7.02
+},
+{
+"w": "rouge,",
+"start": 7.02,
+"end": 7.44
+},
+{
+"w": "à",
+"start": 7.82,
+"end": 7.94
+},
+{
+"w": "pois",
+"start": 7.94,
+"end": 8.2
+},
+{
+"w": "blancs,",
+"start": 8.2,
+"end": 8.76
+},
+{
+"w": "et",
+"start": 8.76,
+"end": 9.3
+},
+{
+"w": "dépassait",
+"start": 9.3,
+"end": 9.78
+},
+{
+"w": "même",
+"start": 9.78,
+"end": 10.04
+},
+{
+"w": "les",
+"start": 10.04,
+"end": 10.26
+},
+{
+"w": "maisons !",
+"start": 10.26,
+"end": 10.6
+},
+{
+"w": "Le",
+"start": 12.2,
+"end": 12.54
+},
+{
+"w": "maire",
+"start": 12.54,
+"end": 12.78
+},
+{
+"w": "pensa",
+"start": 12.78,
+"end": 13.12
+},
+{
+"w": "qu'un",
+"start": 13.12,
+"end": 13.34
+},
+{
+"w": "monstre",
+"start": 13.34,
+"end": 13.72
+},
+{
+"w": "avait",
+"start": 13.72,
+"end": 13.92
+},
+{
+"w": "perdu",
+"start": 13.92,
+"end": 14.22
+},
+{
+"w": "sa",
+"start": 14.22,
+"end": 14.4
+},
+{
+"w": "chaussette.",
+"start": 14.4,
+"end": 14.78
+},
+{
+"w": "Le",
+"start": 15.43,
+"end": 15.59
+},
+{
+"w": "boulanger",
+"start": 15.59,
+"end": 15.89
+},
+{
+"w": "ferma",
+"start": 15.89,
+"end": 16.33
+},
+{
+"w": "sa",
+"start": 16.33,
+"end": 16.47
+},
+{
+"w": "boutique",
+"start": 16.47,
+"end": 17.24
+},
+{
+"w": "et",
+"start": 17.24,
+"end": 17.46
+},
+{
+"w": "le",
+"start": 17.46,
+"end": 17.58
+},
+{
+"w": "facteur",
+"start": 17.58,
+"end": 17.96
+},
+{
+"w": "se",
+"start": 17.96,
+"end": 18.12
+},
+{
+"w": "cacha",
+"start": 18.12,
+"end": 18.42
+},
+{
+"w": "derrière",
+"start": 18.42,
+"end": 18.7
+},
+{
+"w": "sa",
+"start": 18.7,
+"end": 18.98
+},
+{
+"w": "boîte",
+"start": 18.98,
+"end": 19.18
+},
+{
+"w": "aux",
+"start": 19.18,
+"end": 19.28
+},
+{
+"w": "lettres.",
+"start": 19.28,
+"end": 19.54
+},
+{
+"w": "Mais",
+"start": 21.14,
+"end": 21.28
+},
+{
+"w": "Lucas",
+"start": 21.28,
+"end": 21.58
+},
+{
+"w": "remarqua",
+"start": 21.58,
+"end": 22.14
+},
+{
+"w": "un",
+"start": 22.14,
+"end": 22.42
+},
+{
+"w": "long",
+"start": 22.42,
+"end": 22.68
+},
+{
+"w": "fil",
+"start": 22.68,
+"end": 22.92
+},
+{
+"w": "rouge.",
+"start": 22.92,
+"end": 23.3
+},
+{
+"w": "Il",
+"start": 23.95,
+"end": 24.07
+},
+{
+"w": "traversait",
+"start": 24.07,
+"end": 24.57
+},
+{
+"w": "les",
+"start": 24.57,
+"end": 24.71
+},
+{
+"w": "rues,",
+"start": 24.71,
+"end": 24.97
+},
+{
+"w": "passait",
+"start": 25.31,
+"end": 25.59
+},
+{
+"w": "sur",
+"start": 25.59,
+"end": 25.77
+},
+{
+"w": "le",
+"start": 25.77,
+"end": 25.93
+},
+{
+"w": "pont",
+"start": 25.93,
+"end": 26.63
+},
+{
+"w": "et",
+"start": 26.63,
+"end": 26.95
+},
+{
+"w": "remontait",
+"start": 26.95,
+"end": 27.47
+},
+{
+"w": "jusqu’à",
+"start": 27.47,
+"end": 27.81
+},
+{
+"w": "la",
+"start": 27.81,
+"end": 27.93
+},
+{
+"w": "dernière",
+"start": 27.93,
+"end": 28.29
+},
+{
+"w": "maison",
+"start": 28.29,
+"end": 28.63
+},
+{
+"w": "du",
+"start": 28.63,
+"end": 28.79
+},
+{
+"w": "village.",
+"start": 28.79,
+"end": 29.03
+},
+{
+"w": "Là,",
+"start": 30.63,
+"end": 31.17
+},
+{
+"w": "Mamie",
+"start": 31.17,
+"end": 31.58
+},
+{
+"w": "Jo",
+"start": 31.58,
+"end": 31.99
+},
+{
+"w": "tricotait",
+"start": 31.99,
+"end": 32.49
+},
+{
+"w": "tranquillement.",
+"start": 32.49,
+"end": 33.74
+},
+{
+"w": "Lucas",
+"start": 33.74,
+"end": 34.4
+},
+{
+"w": "lui",
+"start": 34.4,
+"end": 34.62
+},
+{
+"w": "demanda",
+"start": 34.62,
+"end": 34.96
+},
+{
+"w": "pourquoi",
+"start": 34.96,
+"end": 35.36
+},
+{
+"w": "elle",
+"start": 35.36,
+"end": 35.56
+},
+{
+"w": "fabriquait",
+"start": 35.56,
+"end": 35.96
+},
+{
+"w": "une",
+"start": 35.96,
+"end": 36.1
+},
+{
+"w": "chaussette",
+"start": 36.1,
+"end": 36.46
+},
+{
+"w": "aussi",
+"start": 36.46,
+"end": 36.8
+},
+{
+"w": "grande.",
+"start": 36.8,
+"end": 37.16
+},
+{
+"w": "Depuis",
+"start": 38.76,
+"end": 39.08
+},
+{
+"w": "plusieurs",
+"start": 39.08,
+"end": 39.48
+},
+{
+"w": "nuits,",
+"start": 39.48,
+"end": 40.14
+},
+{
+"w": "Mamie",
+"start": 40.14,
+"end": 40.51
+},
+{
+"w": "Jo",
+"start": 40.51,
+"end": 40.88
+},
+{
+"w": "remarquait",
+"start": 40.88,
+"end": 41.36
+},
+{
+"w": "que",
+"start": 41.36,
+"end": 41.5
+},
+{
+"w": "la",
+"start": 41.5,
+"end": 41.66
+},
+{
+"w": "Lune",
+"start": 41.66,
+"end": 41.78
+},
+{
+"w": "tremblait",
+"start": 41.78,
+"end": 42.32
+},
+{
+"w": "de",
+"start": 42.32,
+"end": 42.46
+},
+{
+"w": "froid.",
+"start": 42.46,
+"end": 42.76
+},
+{
+"w": "Elle",
+"start": 43.41,
+"end": 43.51
+},
+{
+"w": "voulait",
+"start": 43.51,
+"end": 43.75
+},
+{
+"w": "simplement",
+"start": 43.75,
+"end": 44.13
+},
+{
+"w": "lui",
+"start": 44.13,
+"end": 44.37
+},
+{
+"w": "tenir",
+"start": 44.37,
+"end": 44.63
+},
+{
+"w": "chaud.",
+"start": 44.63,
+"end": 44.89
+},
+{
+"w": "Touché",
+"start": 46.49,
+"end": 46.83
+},
+{
+"w": "par",
+"start": 46.83,
+"end": 46.95
+},
+{
+"w": "son",
+"start": 46.95,
+"end": 47.11
+},
+{
+"w": "histoire,",
+"start": 47.11,
+"end": 47.77
+},
+{
+"w": "Lucas",
+"start": 47.77,
+"end": 48.163
+},
+{
+"w": "alla",
+"start": 48.163,
+"end": 48.557
+},
+{
+"w": "chercher",
+"start": 48.557,
+"end": 48.95
+},
+{
+"w": "les",
+"start": 48.95,
+"end": 49.11
+},
+{
+"w": "habitants.",
+"start": 49.11,
+"end": 49.51
+},
+{
+"w": "Ce",
+"start": 50.16,
+"end": 50.34
+},
+{
+"w": "soir-là,",
+"start": 50.34,
+"end": 50.72
+},
+{
+"w": "tout",
+"start": 51.04,
+"end": 51.16
+},
+{
+"w": "le",
+"start": 51.16,
+"end": 51.32
+},
+{
+"w": "village",
+"start": 51.32,
+"end": 51.62
+},
+{
+"w": "aidait",
+"start": 51.62,
+"end": 51.96
+},
+{
+"w": "Mamie",
+"start": 51.96,
+"end": 52.22
+},
+{
+"w": "Jo",
+"start": 52.22,
+"end": 52.48
+},
+{
+"w": "à",
+"start": 52.48,
+"end": 52.6
+},
+{
+"w": "terminer",
+"start": 52.6,
+"end": 52.92
+},
+{
+"w": "sa",
+"start": 52.92,
+"end": 53.14
+},
+{
+"w": "chaussette.",
+"start": 53.14,
+"end": 53.54
+},
+{
+"w": "Même",
+"start": 54.19,
+"end": 54.47
+},
+{
+"w": "le",
+"start": 54.47,
+"end": 54.67
+},
+{
+"w": "boulanger",
+"start": 54.67,
+"end": 55.57
+},
+{
+"w": "et",
+"start": 55.57,
+"end": 55.75
+},
+{
+"w": "le",
+"start": 55.75,
+"end": 55.87
+},
+{
+"w": "facteur !",
+"start": 55.87,
+"end": 56.29
+},
+{
+"w": "À",
+"start": 57.89,
+"end": 58.07
+},
+{
+"w": "minuit,",
+"start": 58.07,
+"end": 58.41
+},
+{
+"w": "la",
+"start": 58.83,
+"end": 58.97
+},
+{
+"w": "chaussette",
+"start": 58.97,
+"end": 59.39
+},
+{
+"w": "se",
+"start": 59.39,
+"end": 59.61
+},
+{
+"w": "mit",
+"start": 59.61,
+"end": 59.73
+},
+{
+"w": "mystérieusement",
+"start": 59.73,
+"end": 60.59
+},
+{
+"w": "à",
+"start": 60.59,
+"end": 60.75
+},
+{
+"w": "flotter.",
+"start": 60.75,
+"end": 61.25
+},
+{
+"w": "Elle",
+"start": 61.9,
+"end": 62.04
+},
+{
+"w": "monta",
+"start": 62.04,
+"end": 62.34
+},
+{
+"w": "doucement",
+"start": 62.34,
+"end": 62.92
+},
+{
+"w": "vers",
+"start": 62.92,
+"end": 63.1
+},
+{
+"w": "les",
+"start": 63.1,
+"end": 63.26
+},
+{
+"w": "étoiles,",
+"start": 63.26,
+"end": 64.04
+},
+{
+"w": "jusqu’à",
+"start": 64.04,
+"end": 64.86
+},
+{
+"w": "la",
+"start": 64.86,
+"end": 65.0
+},
+{
+"w": "Lune,",
+"start": 65.0,
+"end": 65.56
+},
+{
+"w": "qui",
+"start": 65.56,
+"end": 65.8
+},
+{
+"w": "se",
+"start": 65.8,
+"end": 65.96
+},
+{
+"w": "blottit",
+"start": 65.96,
+"end": 66.38
+},
+{
+"w": "à",
+"start": 66.38,
+"end": 66.48
+},
+{
+"w": "l’intérieur.",
+"start": 66.48,
+"end": 66.82
+},
+{
+"w": "Pour",
+"start": 68.42,
+"end": 68.65
+},
+{
+"w": "la",
+"start": 68.65,
+"end": 68.79
+},
+{
+"w": "première",
+"start": 68.79,
+"end": 69.13
+},
+{
+"w": "fois",
+"start": 69.13,
+"end": 69.45
+},
+{
+"w": "depuis",
+"start": 69.45,
+"end": 69.69
+},
+{
+"w": "longtemps,",
+"start": 69.69,
+"end": 70.15
+},
+{
+"w": "la",
+"start": 70.69,
+"end": 70.79
+},
+{
+"w": "Lune",
+"start": 70.79,
+"end": 71.03
+},
+{
+"w": "n’avait",
+"start": 71.03,
+"end": 71.27
+},
+{
+"w": "plus",
+"start": 71.27,
+"end": 71.51
+},
+{
+"w": "froid.",
+"start": 71.51,
+"end": 71.85
+},
+{
+"w": "Et",
+"start": 72.5,
+"end": 72.58
+},
+{
+"w": "depuis",
+"start": 72.58,
+"end": 72.76
+},
+{
+"w": "ce",
+"start": 72.76,
+"end": 72.98
+},
+{
+"w": "jour,",
+"start": 72.98,
+"end": 73.32
+},
+{
+"w": "elle",
+"start": 73.62,
+"end": 73.7
+},
+{
+"w": "brillait",
+"start": 73.7,
+"end": 74.16
+},
+{
+"w": "un",
+"start": 74.16,
+"end": 74.3
+},
+{
+"w": "peu",
+"start": 74.3,
+"end": 74.46
+},
+{
+"w": "plus",
+"start": 74.46,
+"end": 74.64
+},
+{
+"w": "fort",
+"start": 74.64,
+"end": 74.92
+},
+{
+"w": "au-dessus",
+"start": 74.92,
+"end": 75.24
+},
+{
+"w": "du",
+"start": 75.24,
+"end": 75.42
+},
+{
+"w": "village",
+"start": 75.42,
+"end": 75.7
+},
+{
+"w": "de",
+"start": 75.7,
+"end": 75.86
+},
+{
+"w": "Mamie",
+"start": 75.86,
+"end": 76.29
+},
+{
+"w": "Jo.",
+"start": 76.29,
+"end": 76.72
+}
+]
